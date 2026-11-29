@@ -70,6 +70,12 @@ def handler_for(root: Path, quiet: bool = False):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the browser dropped a range it no longer needs, which it does while seeking
 
+        def end_headers(self):
+            # Revalidate on every load: a browser that cached last edit's deck.js would otherwise run stale code.
+            # Unchanged files still come back as a cheap 304 (If-Modified-Since).
+            self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
         def log_message(self, fmt, *args):
             if not quiet:
                 print("http:", fmt % args)

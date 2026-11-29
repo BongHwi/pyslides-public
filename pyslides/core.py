@@ -152,9 +152,10 @@ def image(src: str, title: str, caption: str = "", height: int = 0) -> Block:
     return Block("image", content=src, title=title, caption=caption, height=height)
 
 
-def table(header: Iterable[str], *rows: Iterable[str], title: str = "", caption: str = "") -> Block:
-    """A booktabs-style table; give a title to caption it "Table:"."""
-    return Block("table", items=tuple(header), rows=tuple(tuple(row) for row in rows), title=title, caption=caption)
+def table(header: Iterable[str], *rows: Iterable[str], title: str = "", caption: str = "", height: int = 0) -> Block:
+    """A booktabs-style table; give a title to caption it "Table:". height is the px height after which
+    the table scrolls (default 380); use a larger value to show a long table whole."""
+    return Block("table", items=tuple(header), rows=tuple(tuple(row) for row in rows), title=title, caption=caption, height=height)
 
 
 def layers(*items: str) -> Block:
@@ -196,8 +197,10 @@ def figure_label(slide: Slide | None, frame: str) -> str:
 
 
 def figure_caption(slide: Slide | None, frame: str, title: str, caption: str) -> str:
-    detail = f" {inline(caption)}" if caption else ""
-    return f'<p class="caption figure-caption"><span class="caption-label">{figure_label(slide, frame)}</span> {inline(title)}.{detail}</p>'
+    if not title and not caption:
+        return ""  # an untitled figure gets no bare "Figure:" label
+    text = " ".join(part for part in (f"{inline(title)}." if title else "", inline(caption) if caption else "") if part)
+    return f'<p class="caption figure-caption"><span class="caption-label">{figure_label(slide, frame)}</span> {text}</p>'
 
 
 GRAPHIC_KINDS = {"component", "image"}
@@ -245,7 +248,8 @@ class Renderer:
             head = "".join(f"<th>{inline(cell)}</th>" for cell in block.items)
             body = "".join("<tr>" + "".join(f"<td>{inline(cell)}</td>" for cell in row) + "</tr>" for row in block.rows)
             caption = figure_caption(slide, "table", block.title, block.caption) if block.title else ""
-            return f'<section class="module module--figure module--table"><div class="table-scroll"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>{caption}</section>'
+            size = f' style="max-height:{int(block.height)}px"' if block.height else ""
+            return f'<section class="module module--figure module--table"><div class="table-scroll"{size}><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>{caption}</section>'
         if block.kind == "layers":
             return '<ol class="layer-grid">' + "".join(f"<li><p>{inline(item)}</p></li>" for item in block.items) + "</ol>"
         if block.kind == "comparison":

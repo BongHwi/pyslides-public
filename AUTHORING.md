@@ -75,10 +75,10 @@ All other characters are HTML-escaped. The build fails when the number of `$` is
 | `bullets("a", "b", title="")` | A ► list. With a title it becomes a block |
 | `equation(r"\frac{a}{b}", caption="")` | KaTeX display math. Environments such as `gathered` work |
 | `image("plot.png", "Title", "Description", height=0)` | A figure from `assets/` with a `Figure n:` caption. height (px) sets the maximum height; the default is 560 |
-| `table(("col1","col2"), ("a","1"), ..., title="")` | A booktabs table. With a title it gets a `Table:` caption |
+| `table(("col1","col2"), ("a","1"), ..., title="", height=0)` | A booktabs table. With a title it gets a `Table:` caption. It scrolls past 380 px; `height` sets that limit in px |
 | `layers("…", "…", "…")` | Numbered step cards |
 | `comparison("…", "…")` | Side-by-side comparison cards |
-| `component("name", "Title", "Description", figure="")` | Interactive markup registered in `Deck.components`. `figure` is the id given to the placeholder `<div>` of a component whose html is empty |
+| `component("name", "Title", "Description", figure="")` | Interactive markup registered in `Deck.components`. `figure` is the id given to the placeholder `<div>` of a component whose html is empty. With an empty title and description, no `Figure:` caption is shown |
 
 - `image()` accepts only formats a browser can show (png, jpg, gif, svg, webp, avif).
 - Convert PDF or EPS figures from a Beamer manuscript first, for example `pdftoppm -png -r 200 -singlefile fig.pdf fig` or `inkscape fig.pdf -o fig.svg`.
@@ -123,9 +123,10 @@ COMPONENTS = {
 The plugin (`assets/deck.js`) is an ES module that exports the functions below. All of them are optional.
 
 ```js
-import { slider, segmented } from "/controls.js";   // helpers provided by the engine
+import { slider, segmented, rectIn, flyFrom } from "/controls.js";   // helpers provided by the engine
 export function init({ exportMode, slides }) {}     // called once. Wire up events here
-export function onShow(slide) {}                    // called every time the slide changes
+export function onLeave(slide, { to, direction }) {} // called just before the slide is hidden (it still measures)
+export function onShow(slide, { from, direction }) {} // called every time the slide changes; from is the previous slide or null
 export function isSettled() { return true; }        // PDF and check wait until this is true
 export function saveState(slide) { return {...}; }  // for undoing steps: save state kept outside the controls
 export function restoreState(slide, saved) {}       // restore from the value saveState returned
@@ -138,7 +139,8 @@ export function restoreState(slide, saved) {}       // restore from the value sa
 - The `isSettled()` contract: if there is asynchronous work (a worker, a fetch), return false immediately, in the same place that receives the control's `input` event. Return true again when the work finishes. The capture checks this value right after it runs a step.
 - If one plugin fails to import, the rest of the deck still works. The failure appears as an error in the console and in `check`.
 - Scripts are loaded only as ES modules. UMD bundles (plain `<script>`) are not supported. If you need a chart library, put its ESM build in `assets/` and import it as `/file.js`, or draw the SVG yourself as the template does.
-- Three.js (`/vendor/three/three.module.js`, `OrbitControls.js`) and KaTeX are built in. Working examples of 3D, a live calculation and a worker are in `decks/demo/assets/`.
+- Continuous transitions, where an object carries over from one slide to the next: in `onLeave` measure it with `rectIn(el)` (its box in the 1600 × 900 frame) or copy a canvas, and in `onShow(slide, {from})` start the new slide from there. `flyFrom(el, rect, {duration})` moves an element from a measured box to its own place (FLIP) and does nothing in export mode. `direction` is 1 forward and -1 backward, so a transition can play only forward or in reverse.
+- Three.js (`/vendor/three/three.module.js`, `OrbitControls.js`, `GLTFLoader.js`, `BufferGeometryUtils.js`, `SkeletonUtils.js`) and KaTeX are built in. GLTFLoader reads quantized meshes (`KHR_mesh_quantization`), which keeps large CAD models small. Working examples of 3D, a live calculation and a worker are in `decks/demo/assets/`.
 
 ## Keys during the talk
 
