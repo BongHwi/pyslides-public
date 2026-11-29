@@ -42,6 +42,7 @@ DECK = Deck(
 - `institute`, `short_institute`: 소속이다. `institute`는 튜플이고 한 줄에 하나씩 쓴다. 문자열 하나도 받는다. 빈 문자열인 줄은 건너뛴다. `short_institute`는 푸터 왼쪽 칸에 `author (short_institute)`로 나온다.
 - `title_logos`: 제목 장의 로고 경로다. 발표의 `assets/` 아래 파일을 `"logos/a.svg"`처럼 쓴다.
 - `short_title`, `date`: 푸터에 나온다.
+- `text_size`: `"normal"`(기본값) 또는 `"large"`. large는 본문, 항목, 캡션, 버튼, 슬라이더, 표, 차트 글자를 크게 한다(본문 약 32–40 px). 회의실 프로젝터나 휴대폰으로 볼 때 쓰고, 장마다 글은 더 줄인다.
 
 값이 비어 있으면 그 자리에는 아무것도 그리지 않는다. 푸터 왼쪽 칸은 `author`와 `short_institute`가 모두 있을 때만 `author (short_institute)`로 나오고, 하나만 있으면 그 하나만, 둘 다 없으면 비어 있다. 제목 장은 로고가 없으면 로고 상자를 만들지 않고, 비어 있는 발표자·소속·날짜 줄도 만들지 않는다. 그래서 로고가 없으면 제목 블록이 로고가 있을 때보다 약 66 px 위에 놓인다. 이름과 소속을 매번 발표마다 쓰지 않으려면 [프로필](#프로필)을 쓴다.
 
@@ -51,10 +52,10 @@ DECK = Deck(
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)와 겹치면 빌드가 실패한다.
+- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)나 엔진 화면이 쓰는 id(`chooser`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`)와 겹치면 빌드가 실패한다.
 - `section`: 위쪽 진행 막대의 구간이다. 연속된 장에 같은 이름을 쓴다.
-- `title`: frametitle이다. 주제가 아니라 그 장의 주장을 문장으로 쓴다.
-- `eyebrow`: framesubtitle이다. `FIG n · ...`으로 시작하면 그 장의 그림 캡션이 `Figure n:`이 된다.
+- `title`: frametitle이다. 짧게 쓴다. 화면에서는 주제 단어나 짧은 구가 가장 잘 읽힌다.
+- `eyebrow`: framesubtitle이다. `FIG n · ...`으로 시작하면 그 장의 그림 캡션이 `Figure n:`이 된다. 빈 문자열(`""`)이면 제목 아래에 줄도 여백도 남기지 않는다.
 - `notes`: HTML에만 들어가고 화면에는 나오지 않는다.
 
 ### 글자 표기
@@ -95,9 +96,11 @@ Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 | `rows` | 한 열, 가운데 정렬 (넓은 수식) |
 | `figure` | 왼쪽 위에 블록 1, 오른쪽 전체에 블록 2(그림), 왼쪽 아래에 블록 3 |
 | `figure-left` | 넓은 왼쪽 열(1.4)과 좁은 오른쪽 열(1) |
+| `figure-wide` | 그림 위주: 그림 열(1.85)과 좁은 컨트롤 열(1) |
 
 - 다른 이름을 쓰면 빌드 오류가 난다. 새 배치가 필요하면 발표 CSS에 `.layout-<name>`을 정의하고 `Deck.layouts`에 이름을 넣는다.
-- 한 장은 스크롤하지 않는 1600×900 캔버스이므로 내용이 넘치면 잘린다. `python3 -m pyslides check <deck>`가 넘침을 찾는다.
+- 한 장은 스크롤하지 않는 1600×900 캔버스이므로 내용이 넘치면 잘린다. `python3 -m pyslides check <deck>`가 넘침을 찾는다. `overflow: hidden` 상자나 스크롤 영역 안에서 잘린 내용(`.table-scroll` 아래로 숨은 표 행 등)도 찾는다. 디스플레이 수식은 큰 글리프가 가장자리에 닿을 수 있어 제외한다. 일부러 스크롤하게 둔 요소에는 `data-scroll`을 붙이면 이 검사에서 빠진다.
+- 블록 안 글자의 엔진 스타일(`.block-body p`)은 구체성이 가장 낮다. 그래서 덱 CSS의 `.note{font-size:40px}` 같은 규칙이 선택자를 더 붙이지 않아도 이긴다.
 
 ## 인터랙티브 컴포넌트
 
@@ -154,6 +157,8 @@ export function restoreState(slide, saved) {}       // saveState가 돌려준 �
 | End | 마지막 장으로 간다 |
 | F (대소문자 모두) | 전체 화면을 켜고 끈다. 화면의 "전체 화면" 버튼과 같다 |
 | Escape | 목차를 닫는다. 열린 표를 닫는다. 둘 다 없으면 슬라이드 영역으로 포커스를 돌린다 |
+
+터치 화면에서는 좌우로 50 px 넘게 밀거나 화면 좌우 바깥 1/4을 탭하면 앞뒤로 간다. 컨트롤, 차트, 캔버스, 링크에서 시작한 터치는 그 요소가 받는다. 화면 버튼은 슬라이드가 작게 표시될수록 손가락 크기에 가깝게 커진다.
 
 ## 클릭 단계 (steps)
 
@@ -244,7 +249,7 @@ my-profile/
 python3 -m pyslides --help                        # 하위 명령마다 --help가 있다
 python3 -m pyslides new <name> [--title "..."]   # decks/<name> 생성 (경로를 주면 그 위치)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--no-browser] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
 python3 -m pyslides build <name> [--profile DIR]  # 서버가 이미 떠 있으면 다시 빌드한 뒤 브라우저를 새로고침한다
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # 모든 장과 단계를 캡처하고 넘침, LaTeX 오류, JS 오류를 검사한다 → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
@@ -254,6 +259,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--scale`: PDF 쪽의 픽셀 밀도다(기본 2). `1`이면 파일이 작아진다.
 - `--vector`: 아래 [PDF 내보내기](#pdf-내보내기)를 본다.
 - `--profile`: [프로필](#프로필)을 본다. 기본값은 환경 변수 `PYSLIDES_PROFILE`이다.
+- `--host`: `serve`가 듣는 주소다. 기본값 `127.0.0.1`은 이 컴퓨터에서만 열린다. `--host 0.0.0.0`이면 같은 네트워크의 휴대폰에서 `http://<이 컴퓨터>:<port>/`로 열 수 있다. Tailscale로 공유하려면 기본값을 두고 `tailscale serve --bg --https=<빈 포트> http://127.0.0.1:<port>`를 쓴다. 먼저 `tailscale serve status`로 다른 것을 서빙하는 매핑을 덮어쓰지 않는지 확인한다. 덱은 절대 경로를 쓰므로 루트 경로에 연결한다([알려진 한계](#알려진-한계) 참고).
 - `check`와 `pdf`에는 Node.js 18 이상, `npm ci`, `npx playwright install chromium`이 필요하다. 발표 자체에는 Python 3.11 이상만 있으면 된다.
 
 ## PDF 내보내기

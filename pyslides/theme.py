@@ -38,6 +38,8 @@ THEME = {
     "title_logos": (),
     "short_title": "",
     "date": "",
+    # "normal" or "large" (bigger text, buttons and chart labels everywhere).
+    "text_size": "normal",
 }
 
 
