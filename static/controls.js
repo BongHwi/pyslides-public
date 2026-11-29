@@ -21,3 +21,24 @@ export function segmented(id, onChange = () => {}) {
   });
   return () => group.querySelector('button[aria-pressed="true"]')?.dataset.v;
 }
+
+// Helpers for transitions that carry an object from one slide to the next (see "Continuous transitions"
+// in AUTHORING.md). Pair them with the onLeave(slide, {to}) and onShow(slide, {from}) hooks.
+
+/** The element's box in the logical 1600 x 900 slide frame, whatever the window size. Measure it while
+ * the element's slide is visible: in onLeave for the slide being left, in onShow for the new one. */
+export function rectIn(el) {
+  const stage = document.querySelector(".stage"), s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const k = s.width / 1600 || 1;
+  return { x: (r.left - s.left) / k, y: (r.top - s.top) / k, width: r.width / k, height: r.height / k };
+}
+
+/** FLIP: make `el` appear to move from `from` (a rectIn box measured earlier) to where it is now.
+ * Returns the Animation, or null when there is nothing to animate (export mode, zero size). */
+export function flyFrom(el, from, { duration = 450, easing = "cubic-bezier(.2,.7,.2,1)" } = {}) {
+  const to = rectIn(el);
+  if (!from || !to.width || !to.height || new URLSearchParams(location.search).has("export")) return null;
+  const dx = from.x - to.x, dy = from.y - to.y, sx = from.width / to.width, sy = from.height / to.height;
+  return el.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` },
+                     { transformOrigin: "0 0", transform: "none" }], { duration, easing });
+}

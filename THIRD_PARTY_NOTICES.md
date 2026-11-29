@@ -21,7 +21,7 @@ Fonts (`static/vendor/katex/fonts/KaTeX_*`): Copyright (c) 2009-2010 Design Scie
 
 MIT License. Copyright (c) 2010-2026 three.js authors. Licence: `static/vendor/three/LICENSE`.
 
-`three.core.js` and `three.module.js` are unmodified. `OrbitControls.js` is modified from `examples/jsm/controls/OrbitControls.js` in one line only: the import specifier `'three'` is replaced by `'./three.module.js'`, so that the file loads without an import map.
+`three.core.js` and `three.module.js` are unmodified. `OrbitControls.js` is modified from `examples/jsm/controls/OrbitControls.js` in one line only: the import specifier `'three'` is replaced by `'./three.module.js'`, so that the file loads without an import map. `GLTFLoader.js`, `BufferGeometryUtils.js` and `SkeletonUtils.js` come from `examples/jsm/loaders/` and `examples/jsm/utils/` with the same change, and GLTFLoader's two `'../utils/'` imports point to `'./'` because the files sit side by side.
 
 ## Pretendard 1.3.9 (static/fonts/pretendard/)
 

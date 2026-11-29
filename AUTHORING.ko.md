@@ -75,10 +75,10 @@ Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 | `bullets("a", "b", title="")` | ► 목록. title을 주면 block이 된다 |
 | `equation(r"\frac{a}{b}", caption="")` | KaTeX 디스플레이 수식. `gathered` 같은 환경을 쓸 수 있다 |
 | `image("plot.png", "제목", "설명", height=0)` | `assets/`의 그림. `Figure n:` 캡션이 붙는다. height(px)로 최대 높이를 정한다. 기본값은 560이다 |
-| `table(("열1","열2"), ("a","1"), ..., title="")` | booktabs 표. title을 주면 `Table:` 캡션이 붙는다 |
+| `table(("열1","열2"), ("a","1"), ..., title="", height=0)` | booktabs 표. title을 주면 `Table:` 캡션이 붙는다. 380 px를 넘으면 스크롤되며, `height`로 그 한계를 px 단위로 바꾼다 |
 | `layers("…", "…", "…")` | 번호 매긴 단계 카드 |
 | `comparison("…", "…")` | 나란한 비교 카드 |
-| `component("name", "제목", "설명", figure="")` | `Deck.components`에 등록한 인터랙티브 마크업. `figure`는 html이 빈 컴포넌트의 자리표시 `<div>`에 붙는 id다 |
+| `component("name", "제목", "설명", figure="")` | `Deck.components`에 등록한 인터랙티브 마크업. `figure`는 html이 빈 컴포넌트의 자리표시 `<div>`에 붙는 id다. 제목과 설명이 모두 비어 있으면 `Figure:` 캡션을 붙이지 않는다 |
 
 - `image()`는 브라우저가 표시할 수 있는 형식만 받는다(png, jpg, gif, svg, webp, avif).
 - Beamer 원고의 PDF·EPS 그림은 먼저 변환한다. 예: `pdftoppm -png -r 200 -singlefile fig.pdf fig` 또는 `inkscape fig.pdf -o fig.svg`.
@@ -123,9 +123,10 @@ COMPONENTS = {
 플러그인(`assets/deck.js`)은 아래 함수를 export하는 ES module이다. 모두 선택 사항이다.
 
 ```js
-import { slider, segmented } from "/controls.js";   // 엔진이 주는 도우미
+import { slider, segmented, rectIn, flyFrom } from "/controls.js";   // 엔진이 주는 도우미
 export function init({ exportMode, slides }) {}     // 한 번 호출된다. 이벤트를 연결한다
-export function onShow(slide) {}                    // 장이 바뀔 때마다 호출된다
+export function onLeave(slide, { to, direction }) {} // 장이 숨겨지기 직전에 호출된다 (아직 크기를 잴 수 있다)
+export function onShow(slide, { from, direction }) {} // 장이 바뀔 때마다 호출된다. from은 직전 장이거나 null
 export function isSettled() { return true; }        // PDF와 check는 이 값이 true가 될 때까지 기다린다
 export function saveState(slide) { return {...}; }  // 단계 되돌리기용: 컨트롤 밖에 둔 상태를 저장한다
 export function restoreState(slide, saved) {}       // saveState가 돌려준 값으로 되돌린다
@@ -138,7 +139,8 @@ export function restoreState(slide, saved) {}       // saveState가 돌려준 �
 - `isSettled()`의 계약: 비동기 계산(worker, fetch)이 있으면, 컨트롤의 `input` 이벤트를 받는 그 자리에서 바로 false를 돌려줘야 한다. 계산이 끝나면 다시 true를 돌려준다. 캡처는 단계를 실행한 직후에 이 값을 확인한다.
 - 플러그인 하나가 import에 실패해도 나머지 발표는 동작한다. 실패 내용은 콘솔과 `check`에 오류로 나온다.
 - 스크립트는 ES module로만 불러온다. UMD 번들(일반 `<script>`)은 지원하지 않는다. 그래프 라이브러리가 필요하면 ESM 빌드를 `assets/`에 넣고 `/파일.js`로 import하거나, 템플릿처럼 SVG를 직접 그린다.
-- Three.js(`/vendor/three/three.module.js`, `OrbitControls.js`)와 KaTeX가 내장되어 있다. 3D, 실시간 계산, worker의 실제 예는 `decks/demo/assets/`에 있다.
+- 연속 전환(한 물체가 다음 장으로 이어지는 전환): `onLeave`에서 `rectIn(el)`(1600 × 900 기준 상자)로 위치를 재거나 캔버스를 복사해 두고, `onShow(slide, {from})`에서 그 자리에서 시작한다. `flyFrom(el, rect, {duration})`은 잰 상자에서 요소의 현재 자리로 옮기는 FLIP 애니메이션이고, export 모드에서는 아무것도 하지 않는다. `direction`은 앞으로 1, 뒤로 -1이라 전환을 앞으로만 재생하거나 거꾸로 재생할 수 있다.
+- Three.js(`/vendor/three/three.module.js`, `OrbitControls.js`, `GLTFLoader.js`, `BufferGeometryUtils.js`, `SkeletonUtils.js`)와 KaTeX가 내장되어 있다. GLTFLoader는 양자화 메시(`KHR_mesh_quantization`)를 읽으므로 큰 CAD 모델을 작게 유지할 수 있다. 3D, 실시간 계산, worker의 실제 예는 `decks/demo/assets/`에 있다.
 
 ## 발표 중 키
 
