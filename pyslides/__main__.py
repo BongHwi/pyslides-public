@@ -4,6 +4,7 @@ A deck is decks/<name>/ in this repository, or any folder path that holds a deck
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -19,12 +20,54 @@ from .build import DECKS, REPO, build_site, deck_dir, load_deck
 TEMPLATE = REPO / "templates" / "new-deck"
 
 
-def handler_for(root: Path, quiet: bool = False):
+PDF_PATH = "/__pyslides__/deck.pdf"
+
+
+def handler_for(root: Path, quiet: bool = False, pdf=None):
+    """Serve the build in root. With pdf (a WebPdf), GET PDF_PATH answers a fresh PDF of the deck and HEAD says it is available."""
     root = root.resolve()
 
     class DeckHandler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(root), **kwargs)
+
+        def do_GET(self):
+            if self.path.split("?")[0] == PDF_PATH and pdf:
+                return self.send_pdf(body=True)
+            return super().do_GET()
+
+        def do_HEAD(self):
+            if self.path.split("?")[0] == PDF_PATH and pdf:
+                return self.send_pdf(body=False)
+            return super().do_HEAD()
+
+        def send_pdf(self, body: bool):
+            if not body:
+                # A probe: the page shows its PDF button only when this answers 200. Nothing is exported here.
+                self.send_response(200 if pdf.available() else 503)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            path, status, error = pdf.get()
+            if path is None:
+                data = error.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(path.stat().st_size))
+            self.send_header("Content-Disposition", f'attachment; filename="{pdf.filename}"')
+            self.end_headers()
+            with path.open("rb") as source:
+                try:
+                    shutil.copyfileobj(source, self.wfile)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
 
         def translate_path(self, path):
             # Serve only real files inside the build; symlinks that leave it resolve to a 404.
@@ -114,10 +157,54 @@ def cmd_build(a) -> int:
     return 0
 
 
+class WebPdf:
+    """The PDF behind the deck's PDF button: a vector export of the served build, made on the first request and kept in
+    <deck>/export/web/<name>.pdf with a fingerprint of the build, so it is made again only when the build changes.
+    One export runs at a time; requests that arrive during it wait for it and get the same file."""
+
+    def __init__(self, folder: Path, output: Path):
+        self.output, self.filename = output, re.sub(r"[^A-Za-z0-9._-]", "_", folder.name) + ".pdf"
+        self.path = folder / "export" / "web" / self.filename
+        self.key = self.path.with_suffix(".key")
+        self.lock = threading.Lock()
+
+    def available(self) -> bool:
+        return bool(shutil.which("node"))
+
+    def fingerprint(self) -> str:
+        digest = hashlib.sha256()
+        for path in sorted(p for p in self.output.rglob("*") if p.is_file()):
+            digest.update(str(path.relative_to(self.output)).encode() + b"\0")
+            with path.open("rb") as source:
+                while chunk := source.read(1 << 20):
+                    digest.update(chunk)
+        return digest.hexdigest()
+
+    def get(self) -> tuple[Path | None, int, str]:
+        """(path, 200, "") when the PDF is ready, else (None, HTTP status, message)."""
+        if not self.available():
+            return None, 503, "The PDF download needs Node.js and the engine's Playwright (npm ci) on the machine that runs serve."
+        with self.lock:
+            key = self.fingerprint()
+            if self.path.is_file() and self.key.is_file() and self.key.read_text() == key:
+                return self.path, 200, ""
+            print(f"PDF: exporting {self.filename} for a download ...", flush=True)
+            self.key.unlink(missing_ok=True)
+            result = run_capture(self.output, "--pdf", str(self.path), "--vector", quiet=True)
+            if result.returncode != 0 or not self.path.is_file():
+                tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-12:])
+                print(f"PDF: export failed\n{tail}", file=sys.stderr, flush=True)
+                return None, 500, f"The PDF export failed:\n{tail}"
+            self.key.write_text(key)
+            print(f"PDF: {self.path}", flush=True)
+            return self.path, 200, ""
+
+
 def cmd_serve(a) -> int:
-    output = build_site(deck_dir(a.deck), profile=a.profile)
+    folder = deck_dir(a.deck)
+    output = build_site(folder, profile=a.profile)
     try:
-        server = ThreadingHTTPServer((a.host, a.port), handler_for(output))
+        server = ThreadingHTTPServer((a.host, a.port), handler_for(output, pdf=None if a.no_pdf else WebPdf(folder, output)))
     except OSError as error:
         print(f"Cannot listen on {a.host}:{a.port} ({error.strerror}). If the deck is already served there, "
               f"run `build` and reload the browser; otherwise use --port N, or --port 0 for any free port.", file=sys.stderr)
@@ -138,22 +225,25 @@ def cmd_serve(a) -> int:
     return 0
 
 
-def capture(a, *extra: str) -> int:
-    """Serve the build on a free loopback port and let tools/capture.mjs walk every slide and step."""
-    node = shutil.which("node")
-    if not node:
-        print("This command needs Node.js and the repository's Playwright (npm ci).", file=sys.stderr)
-        return 2
-    folder = deck_dir(a.deck)
-    output = build_site(folder, profile=a.profile)
+def run_capture(output: Path, *extra: str, quiet: bool = False):
+    """Serve a build on a free loopback port and let tools/capture.mjs walk every slide and step.
+    quiet=True collects its output in the result instead of printing it."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(output, quiet=True))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         url = f"http://127.0.0.1:{server.server_address[1]}/"
-        return subprocess.call([node, str(REPO / "tools" / "capture.mjs"), url, *extra], cwd=REPO)
+        return subprocess.run([shutil.which("node"), str(REPO / "tools" / "capture.mjs"), url, *extra], cwd=REPO,
+                              capture_output=quiet, text=True)
     finally:
         server.shutdown()
         server.server_close()
+
+
+def capture(a, *extra: str) -> int:
+    if not shutil.which("node"):
+        print("This command needs Node.js and the repository's Playwright (npm ci).", file=sys.stderr)
+        return 2
+    return run_capture(build_site(deck_dir(a.deck), profile=a.profile), *extra).returncode
 
 
 def cmd_pdf(a) -> int:
@@ -190,6 +280,7 @@ def main(argv=None) -> int:
     s.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1, this machine only); "
                    "0.0.0.0 lets phones on the same network or tailnet open it")
     s.add_argument("--no-browser", action="store_true")
+    s.add_argument("--no-pdf", action="store_true", help="hide the PDF button: no PDF of the deck can be downloaded from this server")
     profile_option(s)
     s.set_defaults(run=cmd_serve)
     f = sub.add_parser("pdf", help="export every slide and step to PDF (needs Node.js + Playwright)")

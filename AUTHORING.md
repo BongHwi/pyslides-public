@@ -52,7 +52,7 @@ An empty value draws nothing in its place. The left footer cell shows `author (s
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`) or with an id the engine's page uses: `chooser`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`.
+- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`) or with an id the engine's page uses: `chooser`, `downloadPdf`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`.
 - `section`: the segment of the progress bar at the top. Use the same name for consecutive slides.
 - `title`: the frametitle. Keep it short; a topic word or short phrase reads best on screen.
 - `eyebrow`: the framesubtitle. If it starts with `FIG n · ...`, the caption of the figure on that slide becomes `Figure n:`. An empty eyebrow (`""`) leaves no line and no gap under the title.
@@ -156,6 +156,7 @@ Keys act while the focus is in the slide area. When a control such as an input, 
 | Home | Go to the first slide |
 | End | Go to the last slide |
 | F (either case) | Toggle fullscreen. Same as the on-screen fullscreen button |
+| P (either case) | Download the deck as PDF. Same as the on-screen PDF button, which is there only under `serve` (see [PDF export](#pdf-export)) |
 | Escape | Close the contents. Close an open table. If neither is open, return the focus to the slide area |
 
 On a touch screen, swipe left or right (more than 50 px) to go forward or back, or tap the outer quarter of the screen. Touches that start on a control, a chart, a canvas or a link stay with that element. The on-screen buttons grow toward finger size as the slide is scaled down.
@@ -306,7 +307,7 @@ my-profile/
 python3 -m pyslides --help                        # every subcommand has --help
 python3 -m pyslides new <name> [--title "..."]   # create decks/<name> (a path creates it there)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--profile DIR]   # --port 0 picks a free port
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--profile DIR]   # --port 0 picks a free port
 python3 -m pyslides build <name> [--profile DIR]  # if a server is already running, rebuilds and reloads the browser
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # capture every slide and step; check overflow, LaTeX errors and JS errors → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
@@ -317,6 +318,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: see [PDF export](#pdf-export) below.
 - `--profile`: see [Profiles](#profiles). The default is the environment variable `PYSLIDES_PROFILE`.
 - `--host`: the address `serve` listens on. The default `127.0.0.1` is this machine only. `--host 0.0.0.0` lets a phone on the same network open `http://<this machine>:<port>/`. To share over Tailscale instead, keep the default and run `tailscale serve --bg --https=<free port> http://127.0.0.1:<port>`; check `tailscale serve status` first so that you do not replace a mapping that serves something else. Map the deck at the root path, because the deck uses absolute paths (see [Known limits](#known-limits)).
+- `--no-pdf`: `serve` shows no PDF button and answers no PDF download (see [PDF export](#pdf-export)).
 - `check` and `pdf` need Node.js 18 or newer, `npm ci` and `npx playwright install chromium`. Presenting needs only Python 3.11 or newer.
 
 ## PDF export
@@ -329,6 +331,17 @@ The default PDF holds a screen-captured image, one page per slide and per step. 
 - When the embedded-font check finds a host font, it prints `WARNING host fonts embedded (output differs between machines): ...`. The PDF may then look different on different computers. The check needs `pdffonts` (poppler-utils).
 - A font that the browser reports as an `@font-face` font (the engine's, the deck's or the profile's) is not counted as a host font. However, an `@font-face` declared with `src: local(...)` uses a font of the host, and this check cannot verify it. Use declarations that load the font file with `url(...)`.
 - Text inside an SVG shown through `image()` is drawn as an `<img>` and may use host fonts. That text is checked with `pdffonts` and gives the same warning.
+
+### Download from the browser
+
+A deck opened from `serve` has a **PDF** button among the on-screen controls; P does the same. The server makes a `pdf --vector` export of the build it serves and the browser saves it as `<name>.pdf`.
+
+- The first download takes as long as `pdf --vector` (seconds to a minute); the button reads "Making PDF…" meanwhile. The file is kept in `<deck>/export/web/` and reused until the build changes, so later downloads are immediate. A rebuild (`build`) makes the next download export again.
+- Only one export runs at a time. Viewers who press the button meanwhile wait and get the same file.
+- The machine that runs `serve` needs Node.js, `npm ci` and Chromium, as for `pdf`. Without Node.js the button is not shown.
+- The button appears only when the server answers the PDF address, so a build on static hosting or opened from disk shows no button.
+- If the export fails (for example a LaTeX error), the button reads "PDF failed" for a few seconds; hover it for the reason, which `serve` also prints.
+- `serve --no-pdf` turns the button and the download off, for example on a server that others can reach.
 
 ## Known limits
 

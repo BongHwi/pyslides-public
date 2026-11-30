@@ -7,7 +7,7 @@ PySlides is an interactive slide engine in the style of the Beamer Singapore the
 - Slides are Python objects. Equations are LaTeX, typeset by the bundled KaTeX.
 - Interactive components are supported: sliders, buttons, charts and Three.js 3D.
 - Click steps let the presenter's clicks move the controls smoothly to preset values.
-- A PDF export holds one page for every slide and every step, optionally with selectable text and vector figures.
+- A PDF export holds one page for every slide and every step, optionally with selectable text and vector figures. A deck opened from `serve` has a **PDF** button (or press P) that downloads it from the browser.
 - The `check` command screenshots every state and reports overflow, LaTeX errors and JavaScript errors.
 
 ## Screenshots
@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-Every subcommand has `--help`. `serve` takes `--port`, `--host` and `--no-browser`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
+Every subcommand has `--help`. `serve` takes `--port`, `--host`, `--no-browser` and `--no-pdf`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
 
 ## Demo deck
 
@@ -89,6 +89,7 @@ Before writing custom code for a deck, check whether the engine already does it.
 | Layout check | `check` reports overflow, content clipped inside a box, figures cut off at an edge, LaTeX and JavaScript errors and missing files; `data-scroll` marks intended scrolling | [Layouts](AUTHORING.md#layouts) |
 | Profiles | `PYSLIDES_PROFILE` or `--profile` for author, institute, logos and fonts | [Profiles](AUTHORING.md#profiles) |
 | PDF | `pdf` (one page per step), `pdf --vector` (selectable text and links) | [PDF export](AUTHORING.md#pdf-export) |
+| PDF from the browser | Under `serve`, the **PDF** button or P downloads a vector PDF of every slide and step, made on the server and reused until the build changes; `serve --no-pdf` turns it off | [PDF export](AUTHORING.md#pdf-export) |
 
 `decks/demo` uses most of these; `decks/presenter-demo` shows laser cues and related slides.
 
@@ -143,7 +144,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions and touch suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
+`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch and pdf-download suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
 
 ## Repository layout
 

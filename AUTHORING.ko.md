@@ -52,7 +52,7 @@ DECK = Deck(
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)나 엔진 화면이 쓰는 id(`chooser`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`)와 겹치면 빌드가 실패한다.
+- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)나 엔진 화면이 쓰는 id(`chooser`, `downloadPdf`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`)와 겹치면 빌드가 실패한다.
 - `section`: 위쪽 진행 막대의 구간이다. 연속된 장에 같은 이름을 쓴다.
 - `title`: frametitle이다. 짧게 쓴다. 화면에서는 주제 단어나 짧은 구가 가장 잘 읽힌다.
 - `eyebrow`: framesubtitle이다. `FIG n · ...`으로 시작하면 그 장의 그림 캡션이 `Figure n:`이 된다. 빈 문자열(`""`)이면 제목 아래에 줄도 여백도 남기지 않는다.
@@ -156,6 +156,7 @@ export function restoreState(slide, saved) {}       // saveState가 돌려준 �
 | Home | 첫 장으로 간다 |
 | End | 마지막 장으로 간다 |
 | F (대소문자 모두) | 전체 화면을 켜고 끈다. 화면의 "전체 화면" 버튼과 같다 |
+| P (대소문자 모두) | 발표를 PDF로 받는다. 화면의 PDF 버튼과 같고, 이 버튼은 `serve`로 열었을 때만 있다([PDF 내보내기](#pdf-내보내기) 참고) |
 | Escape | 목차를 닫는다. 열린 표를 닫는다. 둘 다 없으면 슬라이드 영역으로 포커스를 돌린다 |
 
 터치 화면에서는 좌우로 50 px 넘게 밀거나 화면 좌우 바깥 1/4을 탭하면 앞뒤로 간다. 컨트롤, 차트, 캔버스, 링크에서 시작한 터치는 그 요소가 받는다. 화면 버튼은 슬라이드가 작게 표시될수록 손가락 크기에 가깝게 커진다.
@@ -298,7 +299,7 @@ my-profile/
 python3 -m pyslides --help                        # 하위 명령마다 --help가 있다
 python3 -m pyslides new <name> [--title "..."]   # decks/<name> 생성 (경로를 주면 그 위치)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
 python3 -m pyslides build <name> [--profile DIR]  # 서버가 이미 떠 있으면 다시 빌드한 뒤 브라우저를 새로고침한다
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # 모든 장과 단계를 캡처하고 넘침, LaTeX 오류, JS 오류를 검사한다 → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
@@ -309,6 +310,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: 아래 [PDF 내보내기](#pdf-내보내기)를 본다.
 - `--profile`: [프로필](#프로필)을 본다. 기본값은 환경 변수 `PYSLIDES_PROFILE`이다.
 - `--host`: `serve`가 듣는 주소다. 기본값 `127.0.0.1`은 이 컴퓨터에서만 열린다. `--host 0.0.0.0`이면 같은 네트워크의 휴대폰에서 `http://<이 컴퓨터>:<port>/`로 열 수 있다. Tailscale로 공유하려면 기본값을 두고 `tailscale serve --bg --https=<빈 포트> http://127.0.0.1:<port>`를 쓴다. 먼저 `tailscale serve status`로 다른 것을 서빙하는 매핑을 덮어쓰지 않는지 확인한다. 덱은 절대 경로를 쓰므로 루트 경로에 연결한다([알려진 한계](#알려진-한계) 참고).
+- `--no-pdf`: `serve`가 PDF 버튼을 보이지 않고 PDF 다운로드에도 답하지 않는다([PDF 내보내기](#pdf-내보내기) 참고).
 - `check`와 `pdf`에는 Node.js 18 이상, `npm ci`, `npx playwright install chromium`이 필요하다. 발표 자체에는 Python 3.11 이상만 있으면 된다.
 
 ## PDF 내보내기
@@ -321,6 +323,17 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - 내장 글꼴 검사가 호스트 글꼴을 발견하면 `WARNING host fonts embedded (output differs between machines): ...`를 출력한다. 이 경우 PDF 모양이 컴퓨터마다 다를 수 있다. 검사에 `pdffonts`(poppler-utils)가 필요하다.
 - 브라우저가 `@font-face` 글꼴(엔진, 발표, 프로필의 것)로 보고한 글꼴은 호스트 글꼴로 치지 않는다. 단, `src: local(...)`로 선언한 `@font-face`는 호스트의 글꼴을 쓰는 것이어도 이 검사가 확인하지 못한다. 글꼴 파일을 `url(...)`로 불러오는 선언을 쓴다.
 - `image()`로 보여 준 SVG 안의 글자는 `<img>`로 그려지므로 호스트 글꼴을 쓸 수 있다. 이 글자는 `pdffonts`로 검사해서 같은 경고를 낸다.
+
+### 브라우저에서 받기
+
+`serve`로 연 발표의 화면 버튼 중에 **PDF** 버튼이 있다. P 키도 같다. 서버가 지금 서빙하는 빌드를 `pdf --vector`로 내보내고, 브라우저는 그것을 `<name>.pdf`로 저장한다.
+
+- 처음 받을 때는 `pdf --vector`만큼(몇 초에서 1분) 걸리고, 그동안 버튼에 "PDF 만드는 중…"이 보인다. 파일은 `<deck>/export/web/`에 남아 빌드가 바뀔 때까지 다시 쓰이므로 다음부터는 바로 받는다. 다시 빌드(`build`)하면 다음 다운로드 때 새로 만든다.
+- 내보내기는 한 번에 하나만 돈다. 그동안 누른 사람은 기다렸다가 같은 파일을 받는다.
+- `serve`를 실행하는 컴퓨터에 `pdf`와 마찬가지로 Node.js, `npm ci`, Chromium이 있어야 한다. Node.js가 없으면 버튼이 나오지 않는다.
+- 서버가 PDF 주소에 답할 때만 버튼이 나온다. 그래서 정적 호스팅에 올린 빌드나 디스크에서 연 빌드에는 버튼이 없다.
+- 내보내기가 실패하면(예: LaTeX 오류) 버튼에 몇 초 동안 "PDF 실패"가 보인다. 버튼에 마우스를 올리면 이유가 나오고, `serve`도 같은 내용을 출력한다.
+- `serve --no-pdf`는 버튼과 다운로드를 끈다. 예를 들어 다른 사람이 접속하는 서버에서 쓴다.
 
 ## 알려진 한계
 
