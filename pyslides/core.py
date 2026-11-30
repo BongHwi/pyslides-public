@@ -308,7 +308,7 @@ class Renderer:
 
 
 LAYOUTS = {"title", "default", "columns", "rows", "figure", "figure-left", "figure-wide"}
-ENGINE_IDS = ("chooser", "downloadPdf", "fullscreen", "next", "openChooser", "presentation", "previous", "slides", "stage")
+ENGINE_IDS = ("chooser", "downloadPdf", "fullscreen", "laserPointer", "next", "openChooser", "presentation", "previous", "slides", "stage")
 SAFE_ID = re.compile(r"[A-Za-z][\w-]*")
 
 

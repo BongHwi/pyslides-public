@@ -52,7 +52,7 @@ An empty value draws nothing in its place. The left footer cell shows `author (s
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`) or with an id the engine's page uses: `chooser`, `downloadPdf`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`.
+- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`) or with an id the engine's page uses: `chooser`, `downloadPdf`, `fullscreen`, `laserPointer`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`.
 - `section`: the segment of the progress bar at the top. Use the same name for consecutive slides.
 - `title`: the frametitle. Keep it short; a topic word or short phrase reads best on screen.
 - `eyebrow`: the framesubtitle. If it starts with `FIG n · ...`, the caption of the figure on that slide becomes `Figure n:`. An empty eyebrow (`""`) leaves no line and no gap under the title.
@@ -157,7 +157,10 @@ Keys act while the focus is in the slide area. When a control such as an input, 
 | End | Go to the last slide |
 | F (either case) | Toggle fullscreen. Same as the on-screen fullscreen button |
 | P (either case) | Download the deck as PDF. Same as the on-screen PDF button, which is there only under `serve` (see [PDF export](#pdf-export)) |
+| L (either case, also in Korean input mode) | Laser pointer. Hold L to show a red dot at the mouse for as long as the key is held; tap L to keep it on, tap again to turn it off. Same as the on-screen **Laser** button. Escape also turns it off |
 | Escape | Close the contents. Close an open table. If neither is open, return the focus to the slide area |
+
+While the laser pointer is on, the mouse cursor is hidden and a red dot follows the mouse or pen; clicks on slides and buttons work as usual. The dot is never drawn in check captures, print or PDF exports. It is separate from the scripted [laser cues](#laser-cues-and-related-slides), and their checkbox does not affect it.
 
 On a touch screen, swipe left or right (more than 50 px) to go forward or back, or tap the outer quarter of the screen. Touches that start on a control, a chart, a canvas or a link stay with that element. The on-screen buttons grow toward finger size as the slide is scaled down.
 

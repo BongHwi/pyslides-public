@@ -52,7 +52,7 @@ DECK = Deck(
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)나 엔진 화면이 쓰는 id(`chooser`, `downloadPdf`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`)와 겹치면 빌드가 실패한다.
+- `id`: ASCII 영문, 숫자, 하이픈만 쓴다. URL `#id`로 해당 장에 바로 간다. 순서를 바꿔도 id는 유지한다. 컴포넌트 안의 요소 id(`freq` 등)나 엔진 화면이 쓰는 id(`chooser`, `downloadPdf`, `fullscreen`, `laserPointer`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`)와 겹치면 빌드가 실패한다.
 - `section`: 위쪽 진행 막대의 구간이다. 연속된 장에 같은 이름을 쓴다.
 - `title`: frametitle이다. 짧게 쓴다. 화면에서는 주제 단어나 짧은 구가 가장 잘 읽힌다.
 - `eyebrow`: framesubtitle이다. `FIG n · ...`으로 시작하면 그 장의 그림 캡션이 `Figure n:`이 된다. 빈 문자열(`""`)이면 제목 아래에 줄도 여백도 남기지 않는다.
@@ -157,7 +157,10 @@ export function restoreState(slide, saved) {}       // saveState가 돌려준 �
 | End | 마지막 장으로 간다 |
 | F (대소문자 모두) | 전체 화면을 켜고 끈다. 화면의 "전체 화면" 버튼과 같다 |
 | P (대소문자 모두) | 발표를 PDF로 받는다. 화면의 PDF 버튼과 같고, 이 버튼은 `serve`로 열었을 때만 있다([PDF 내보내기](#pdf-내보내기) 참고) |
+| L (대소문자 모두, 한글 입력 상태에서도) | 레이저 포인터. L을 누르고 있는 동안 마우스 위치에 빨간 점이 보인다. L을 짧게 한 번 누르면 켜진 채로 있고, 다시 누르면 꺼진다. 화면의 **레이저** 버튼과 같다. Escape로도 끈다 |
 | Escape | 목차를 닫는다. 열린 표를 닫는다. 둘 다 없으면 슬라이드 영역으로 포커스를 돌린다 |
+
+레이저 포인터가 켜져 있으면 마우스 커서가 숨고 빨간 점이 마우스나 펜을 따라간다. 슬라이드와 버튼 클릭은 평소처럼 된다. 이 점은 check 캡처, 인쇄, PDF 내보내기에 그려지지 않는다. 미리 정해 두는 [레이저 큐](#레이저-큐와-관련-슬라이드)와는 별개이고, 레이저 큐 체크박스의 영향을 받지 않는다.
 
 터치 화면에서는 좌우로 50 px 넘게 밀거나 화면 좌우 바깥 1/4을 탭하면 앞뒤로 간다. 컨트롤, 차트, 캔버스, 링크에서 시작한 터치는 그 요소가 받는다. 화면 버튼은 슬라이드가 작게 표시될수록 손가락 크기에 가깝게 커진다.
 
