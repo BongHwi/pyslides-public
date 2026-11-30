@@ -77,6 +77,12 @@ async function downloadPdf(){if(pdfBusy||pdfButton.hidden)return;pdfBusy=true;co
   finally{pdfBusy=false;pdfButton.disabled=false}}
 pdfButton.addEventListener("click",downloadPdf);
 if(!exportMode&&location.protocol.startsWith("http"))fetch(pdfUrl,{method:"HEAD"}).then(r=>{pdfButton.hidden=!r.ok}).catch(()=>{});
+// Live reload: `serve` rebuilds after a change to the deck, the profile or the engine (and restarts after an engine update).
+// The page asks for the build's version every 2 s while it is visible and reloads when it changes; the URL keeps the slide.
+// A failed request (the server restarting) is retried; a server without the version address (static hosting) is not asked again.
+if(!exportMode&&location.protocol.startsWith("http")){let known=null;const poll=async()=>{if(document.visibilityState!=="visible")return true;
+  try{const r=await fetch("/__pyslides__/version",{cache:"no-store"});if(r.status===404)return false;if(!r.ok)return true;const v=await r.text();if(known===null)known=v;else if(v!==known){location.reload();return false}}catch{}return true};
+  (async function loop(){if(await poll())setTimeout(loop,2000)})()}
 const chooser=document.querySelector("#chooser"), list=chooser.querySelector("ol");slides.forEach((s,i)=>{const li=document.createElement("li");li.textContent=String(i+1).padStart(2,"0")+" · "+s.dataset.title;li.setAttribute("role","button");li.tabIndex=0;const choose=()=>{show(i);chooser.hidden=true;document.querySelector("#openChooser").focus()};li.addEventListener("click",choose);li.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose()}});list.append(li)});
 document.querySelector("#openChooser").addEventListener("click",()=>chooser.hidden=false);chooser.querySelector(".overlay-close").addEventListener("click",()=>chooser.hidden=true);
 // Touch: a horizontal swipe (> 50 px) or a tap in the outer quarter of the screen moves one step. Touches that

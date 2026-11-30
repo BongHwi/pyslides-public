@@ -5,26 +5,30 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import json
 import re
 import shutil
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .build import DECKS, REPO, build_site, deck_dir, load_deck
+from .build import DECKS, REPO, build_site, deck_dir, load_deck, resolve_profile
 
 TEMPLATE = REPO / "templates" / "new-deck"
 
 
 PDF_PATH = "/__pyslides__/deck.pdf"
+VERSION_PATH = "/__pyslides__/version"
 
 
-def handler_for(root: Path, quiet: bool = False, pdf=None):
-    """Serve the build in root. With pdf (a WebPdf), GET PDF_PATH answers a fresh PDF of the deck and HEAD says it is available."""
+def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
+    """Serve the build in root. With pdf (a WebPdf), GET PDF_PATH answers a fresh PDF of the deck and HEAD says it is available.
+    With watch (a Watcher), GET VERSION_PATH answers the build's version, which open pages poll to reload themselves."""
     root = root.resolve()
 
     class DeckHandler(SimpleHTTPRequestHandler):
@@ -34,6 +38,14 @@ def handler_for(root: Path, quiet: bool = False, pdf=None):
         def do_GET(self):
             if self.path.split("?")[0] == PDF_PATH and pdf:
                 return self.send_pdf(body=True)
+            if self.path.split("?")[0] == VERSION_PATH and watch:
+                data = watch.version.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             return super().do_GET()
 
         def do_HEAD(self):
@@ -175,9 +187,12 @@ class WebPdf:
         digest = hashlib.sha256()
         for path in sorted(p for p in self.output.rglob("*") if p.is_file()):
             digest.update(str(path.relative_to(self.output)).encode() + b"\0")
-            with path.open("rb") as source:
-                while chunk := source.read(1 << 20):
-                    digest.update(chunk)
+            try:
+                with path.open("rb") as source:
+                    while chunk := source.read(1 << 20):
+                        digest.update(chunk)
+            except OSError:
+                pass   # swapped out by a rebuild while it was read; the export below uses the build as it is then
         return digest.hexdigest()
 
     def get(self) -> tuple[Path | None, int, str]:
@@ -200,11 +215,118 @@ class WebPdf:
             return self.path, 200, ""
 
 
+class Watcher:
+    """serve's watch on what the served deck is made of. Every second it compares the modification times of
+    - the deck: its *.py files and assets/ (build/, export/ and the deck's source folders are not read by the build),
+    - the profile: profile.json and assets/,
+    - the engine's runtime: static/,
+    - the engine's Python: pyslides/*.py.
+    A change in the first three rebuilds the deck into a fresh folder and swaps it in, so the server never serves a half
+    build and a failed build (a typo in deck.py) leaves the last good one in place. A change in the engine's Python
+    (after `git pull` and `git submodule update`) restarts the whole process on the same port with the same arguments.
+    Open pages poll VERSION_PATH and reload, keeping their slide, when the version changes."""
+
+    def __init__(self, folder: Path, output: Path, profile, pdf=None):
+        self.folder, self.output, self.profile, self.pdf = folder, output, profile, pdf
+        # A restart keeps the process id (exec), so the start time tells the two processes apart.
+        self.started = time.time_ns()
+        self.builds = 0
+        self.version = f"{self.started}-0"
+        self.port = 0
+
+    def deck_files(self):
+        yield from self.folder.glob("*.py")
+        yield from (p for p in (self.folder / "assets").rglob("*"))
+        profile = resolve_profile(self.profile)
+        if profile:
+            yield profile / "profile.json"
+            yield from (profile / "assets").rglob("*")
+        yield from (REPO / "static").rglob("*")
+
+    @staticmethod
+    def stamp(paths) -> tuple:
+        out = []
+        for path in paths:
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            out.append((str(path), st.st_mtime_ns, st.st_size))
+        return tuple(sorted(out))
+
+    def engine_stamp(self) -> tuple:
+        return self.stamp((REPO / "pyslides").glob("*.py"))
+
+    def start(self, server) -> None:
+        self.port = server.server_address[1]
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self) -> None:
+        deck, engine = self.stamp(self.deck_files()), self.engine_stamp()
+        while True:
+            time.sleep(1)
+            now_engine = self.engine_stamp()
+            if now_engine != engine:
+                time.sleep(.5)   # a pull or checkout writes several files; let it finish
+                engine = self.engine_stamp()
+                self.restart()
+            now_deck = self.stamp(self.deck_files())
+            if now_deck != deck:
+                time.sleep(.3)
+                deck = self.stamp(self.deck_files())
+                self.rebuild()
+
+    def rebuild(self) -> None:
+        staging = self.output.with_name(self.output.name + ".next")
+        shutil.rmtree(staging, ignore_errors=True)
+        try:
+            build_site(self.folder, profile=self.profile, output=staging)
+        except (Exception, SystemExit) as error:
+            shutil.rmtree(staging, ignore_errors=True)
+            print(f"Rebuild failed, still serving the last good build: {error}", file=sys.stderr, flush=True)
+            return
+        old = self.output.with_name(self.output.name + ".old")
+        shutil.rmtree(old, ignore_errors=True)
+        self.output.rename(old)
+        staging.rename(self.output)
+        shutil.rmtree(old, ignore_errors=True)
+        self.builds += 1
+        self.version = f"{self.started}-{self.builds}"
+        print(f"Rebuilt {self.output} after a change; open pages reload.", flush=True)
+
+    def restart(self) -> None:
+        # Restart only into an engine that imports: a pull that breaks it leaves this server running as it is.
+        check = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(REPO)!r}); import pyslides.__main__"],
+                               capture_output=True, text=True)
+        if check.returncode != 0:
+            print("The engine changed but does not import; not restarting:\n" + check.stderr.strip()[-800:], file=sys.stderr, flush=True)
+            return
+        print("The engine changed: restarting serve on the same port.", flush=True)
+        if self.pdf:
+            self.pdf.lock.acquire()   # let a running PDF export finish first
+        os.environ["PYSLIDES_SERVE_RESTART"] = str(self.port)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        # sys.orig_argv keeps `-m pyslides` (or the bin/pyslides wrapper), so the restart runs the same command.
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+
 def cmd_serve(a) -> int:
     folder = deck_dir(a.deck)
-    output = build_site(folder, profile=a.profile)
+    restarted = os.environ.pop("PYSLIDES_SERVE_RESTART", "")
+    if restarted:
+        a.port, a.no_browser = int(restarted), True   # --port 0 keeps the port it got; no second browser tab
     try:
-        server = ThreadingHTTPServer((a.host, a.port), handler_for(output, pdf=None if a.no_pdf else WebPdf(folder, output)))
+        output = build_site(folder, profile=a.profile)
+    except (Exception, SystemExit) as error:
+        if not (restarted and (folder / "build" / "index.html").is_file()):
+            raise
+        output = folder / "build"
+        print(f"Build failed, serving the last good build: {error}", file=sys.stderr, flush=True)
+    pdf = None if a.no_pdf else WebPdf(folder, output)
+    watch = None if a.no_watch else Watcher(folder, output, a.profile, pdf)
+    try:
+        server = ThreadingHTTPServer((a.host, a.port), handler_for(output, pdf=pdf, watch=watch))
     except OSError as error:
         print(f"Cannot listen on {a.host}:{a.port} ({error.strerror}). If the deck is already served there, "
               f"run `build` and reload the browser; otherwise use --port N, or --port 0 for any free port.", file=sys.stderr)
@@ -216,6 +338,8 @@ def cmd_serve(a) -> int:
         print(f"Listening on {a.host}:{server.server_address[1]}: other devices on that network can open the deck too.", flush=True)
     if not a.no_browser:
         threading.Timer(.6, lambda: webbrowser.open(url)).start()
+    if watch:
+        watch.start(server)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -281,6 +405,8 @@ def main(argv=None) -> int:
                    "0.0.0.0 lets phones on the same network or tailnet open it")
     s.add_argument("--no-browser", action="store_true")
     s.add_argument("--no-pdf", action="store_true", help="hide the PDF button: no PDF of the deck can be downloaded from this server")
+    s.add_argument("--no-watch", action="store_true", help="do not rebuild on changes to the deck, profile or engine, "
+                   "do not restart when the engine's Python changes, and do not reload open pages")
     profile_option(s)
     s.set_defaults(run=cmd_serve)
     f = sub.add_parser("pdf", help="export every slide and step to PDF (needs Node.js + Playwright)")

@@ -299,8 +299,8 @@ my-profile/
 python3 -m pyslides --help                        # 하위 명령마다 --help가 있다
 python3 -m pyslides new <name> [--title "..."]   # decks/<name> 생성 (경로를 주면 그 위치)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
-python3 -m pyslides build <name> [--profile DIR]  # 서버가 이미 떠 있으면 다시 빌드한 뒤 브라우저를 새로고침한다
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--no-watch] [--profile DIR]   # --port 0이면 빈 포트를 쓴다
+python3 -m pyslides build <name> [--profile DIR]  # 빌드만 한다. 떠 있는 serve는 스스로 다시 빌드한다
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # 모든 장과 단계를 캡처하고 넘침, LaTeX 오류, JS 오류를 검사한다 → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
 ```
@@ -310,6 +310,11 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: 아래 [PDF 내보내기](#pdf-내보내기)를 본다.
 - `--profile`: [프로필](#프로필)을 본다. 기본값은 환경 변수 `PYSLIDES_PROFILE`이다.
 - `--host`: `serve`가 듣는 주소다. 기본값 `127.0.0.1`은 이 컴퓨터에서만 열린다. `--host 0.0.0.0`이면 같은 네트워크의 휴대폰에서 `http://<이 컴퓨터>:<port>/`로 열 수 있다. Tailscale로 공유하려면 기본값을 두고 `tailscale serve --bg --https=<빈 포트> http://127.0.0.1:<port>`를 쓴다. 먼저 `tailscale serve status`로 다른 것을 서빙하는 매핑을 덮어쓰지 않는지 확인한다. 덱은 절대 경로를 쓰므로 루트 경로에 연결한다([알려진 한계](#알려진-한계) 참고).
+- 감시(`serve`에서 기본으로 켜짐): `serve`는 매초 발표의 `*.py`와 `assets/`, 프로필의 `profile.json`과 `assets/`, 엔진의 `static/`과 `pyslides/*.py`를 확인한다.
+  - 발표, 프로필, `static/`이 바뀌면 새 폴더에 다시 빌드한 뒤 바꿔 끼운다. 열린 페이지는 2초쯤 안에 새로고침되고 보던 장에 머문다(단계 위치는 처음으로 돌아간다). 빌드가 실패하면(`deck.py` 오타 등) 오류를 출력하고 마지막으로 성공한 빌드를 계속 보여 준다.
+  - `pyslides/*.py`가 바뀌면(예: `git pull`, `git submodule update` 뒤) `serve`가 같은 인자로 같은 포트에서 다시 뜬다. 그래서 `tailscale serve` 매핑이 그대로 동작한다. 새 엔진이 import되지 않으면 이유를 출력하고 옛 엔진으로 계속 돈다.
+  - 발표의 다른 폴더(`build/`, `export/`, `src/`, `work/`)는 보지 않는다. 발표가 실행 중에 다른 곳에서 읽는 파일도 보지 않는다.
+  - `--no-watch`로 모두 끈다.
 - `--no-pdf`: `serve`가 PDF 버튼을 보이지 않고 PDF 다운로드에도 답하지 않는다([PDF 내보내기](#pdf-내보내기) 참고).
 - `check`와 `pdf`에는 Node.js 18 이상, `npm ci`, `npx playwright install chromium`이 필요하다. 발표 자체에는 Python 3.11 이상만 있으면 된다.
 
