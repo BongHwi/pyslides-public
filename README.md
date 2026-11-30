@@ -82,7 +82,7 @@ Before writing custom code for a deck, check whether the engine already does it.
 | Large text | `Deck.theme={"text_size": "large"}` for a meeting-room projector or phones | [Deck](AUTHORING.md#deck) |
 | No caption, no eyebrow | An empty figure title and caption shows no `Figure:` line; an empty eyebrow leaves no gap | [Slide](AUTHORING.md#slide) |
 | Scrolling table | `table(..., height=400)` | [Blocks](AUTHORING.md#blocks) |
-| Laser pointer | Hold L for a red dot at the mouse while the key is held, or tap L (or the **Laser** button) to keep it on; Escape turns it off | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
+| Laser pointer | Hold L for a red dot at the mouse while the key is held, or tap L (or the **Laser** button) to keep it on; drag to draw red lines on the slide; tapping L again or Escape turns it off and clears the lines | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | Touch | Swipe or tap the outer quarter of the screen to move; buttons grow toward finger size | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | Clicker and dial | PageDown/PageUp step through a slide; `Slide(..., dial="id")` turns a range input or scrubs a video | [Dial](AUTHORING.md#dial-grab-and-turn) |
 | 3D | Three.js with `OrbitControls`, `GLTFLoader` (quantized meshes), `BufferGeometryUtils`, `SkeletonUtils` under `/vendor/three/` | [Interactive components](AUTHORING.md#interactive-components) |

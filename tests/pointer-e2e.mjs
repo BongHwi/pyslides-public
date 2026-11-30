@@ -1,4 +1,4 @@
-// E2E for the manual laser pointer: L held shows it only while held, a short tap of L or the toolbar button toggles it,
+// E2E for the manual laser pointer and its drawing: L held shows it only while held, a short tap of L or the toolbar button toggles it,
 // Escape turns it off, the dot follows the mouse with the cursor hidden, clicks still work, and export/PDF captures
 // never show it.
 // Artifact: artifacts/pointer-results.json
@@ -121,6 +121,68 @@ try {
     await page.click("#previous");
     const s = await state();
     assert.equal(s.slide, "a"); assert.equal(s.on, true);
+    await page.keyboard.press("l");
+    assert.equal((await state()).on, false, "L works with the focus on a toolbar button");
+    return s;
+  });
+
+  const ink = () => page.evaluate(() => {
+    const c = document.querySelector(".pyslides-ink"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 3] > 200) red += 1;
+    return { hidden: c.hidden, red };
+  });
+  const drag = async (points) => {
+    await page.mouse.move(...points[0]); await page.mouse.down();
+    for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await check("dragging-draws-only-while-the-mode-is-on", async () => {
+    await page.focus("#presentation");
+    await drag([[300, 400], [500, 420], [600, 500]]);
+    const off = await ink();
+    assert.equal(off.red, 0);
+    await page.keyboard.press("l");
+    await drag([[300, 400], [500, 420], [600, 500]]);
+    const on = await ink();
+    assert.equal(on.hidden, false); assert.ok(on.red > 200, JSON.stringify(on));
+    assert.equal((await state()).slide, "a", "a drag is not a click");
+    return { off, on };
+  });
+
+  await check("lines-stay-on-resize-and-tapping-l-again-clears-them", async () => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.waitForTimeout(150);
+    const resized = await ink();
+    assert.ok(resized.red > 100, JSON.stringify(resized));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.keyboard.press("l");
+    const cleared = await ink();
+    assert.equal(cleared.hidden, true); assert.equal(cleared.red, 0);
+    return { resized, cleared };
+  });
+
+  await check("moving-to-another-slide-or-escape-clears-the-lines", async () => {
+    await page.keyboard.press("l");
+    await drag([[300, 400], [600, 450]]);
+    assert.ok((await ink()).red > 0);
+    await page.keyboard.press("ArrowRight");
+    const next = await ink();
+    assert.equal(next.red, 0); assert.equal((await state()).on, true);
+    await drag([[300, 400], [600, 450]]);
+    await page.keyboard.press("Escape");
+    const escaped = await ink();
+    assert.equal(escaped.red, 0); assert.equal((await state()).on, false);
+    await page.keyboard.press("ArrowLeft");
+    return { next, escaped };
+  });
+
+  await check("a-plain-click-on-a-button-still-works-in-draw-mode", async () => {
+    await page.keyboard.press("l");
+    await page.click("#next");
+    const s = await state();
+    assert.equal(s.slide, "b"); assert.equal((await ink()).red, 0);
+    await page.click("#previous");
     await page.keyboard.press("l");
     return s;
   });
