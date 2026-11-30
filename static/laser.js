@@ -108,7 +108,7 @@ export function createLaser({ stage, exportMode = false } = {}) {
 // While it is on, the slide itself receives no pointer input: buttons are not pressed and 3D views do not turn.
 // While the mode is on, dragging on the slide draws red lines (scribbles, underlines, circles). The lines are kept in
 // the 1600 x 900 slide frame, so they stay in place when the window is resized. Turning the mode off, or moving to
-// another slide, clears them. A plain click (no drag) still reaches the slide and the buttons.
+// another slide, clears them. A plain click (no drag) draws nothing and, like a drag, does not reach the slide.
 const TAP_MS = 300;
 const DRAG_PX = 4;
 const LINE_WIDTH = 5;
@@ -147,30 +147,78 @@ export function createPointer({ container = document.body, stage = null, button 
     return r && r.width ? { left: r.left, top: r.top, k: r.width / STAGE_WIDTH } : { left: 0, top: 0, k: 1 };
   }
   function toStage(cx, cy) { const f = frame(); return [(cx - f.left) / f.k, (cy - f.top) / f.k]; }
+  // Finished strokes are drawn once into `ink`, an offscreen canvas of the same size and transform; a frame copies it
+  // and strokes only the line still being drawn. Pointer moves only record points; paint runs at most once per frame.
+  const ink = document.createElement("canvas");
+  const inkCtx = ink.getContext("2d");
+  let baked = 0;
+  let layout = "";
+  let pending = 0;
+  function style(c, ratio, f) {
+    c.setTransform(ratio * f.k, 0, 0, ratio * f.k, ratio * f.left, ratio * f.top);
+    c.lineCap = c.lineJoin = "round";
+    c.strokeStyle = "#ff2424";
+    c.lineWidth = LINE_WIDTH;
+    c.shadowColor = "#ff242488";
+    c.shadowBlur = 6 * ratio * f.k;
+  }
+  function trace(c, points) {
+    c.beginPath();
+    c.moveTo(points[0][0], points[0][1]);
+    if (points.length === 1) c.lineTo(points[0][0] + 0.01, points[0][1]);
+    for (let i = 1; i < points.length; i += 1) c.lineTo(points[i][0], points[i][1]);
+    c.stroke();
+  }
   function paint() {
-    const ratio = window.devicePixelRatio || 1, w = innerWidth, h = innerHeight;
-    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-    }
+    if (pending) cancelAnimationFrame(pending);
+    pending = 0;
+    const ratio = window.devicePixelRatio || 1, w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.shadowBlur = 0;
     canvas.hidden = !strokes.length;
-    if (!strokes.length) return;
+    if (!strokes.length) {
+      ctx.clearRect(0, 0, w, h);
+      if (baked) { ink.width = ink.height = 0; baked = 0; layout = ""; }
+      return;
+    }
     const f = frame();
-    ctx.setTransform(ratio * f.k, 0, 0, ratio * f.k, ratio * f.left, ratio * f.top);
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.strokeStyle = "#ff2424";
-    ctx.lineWidth = LINE_WIDTH;
-    ctx.shadowColor = "#ff242488";
-    ctx.shadowBlur = 6 * ratio * f.k;
-    for (const points of strokes) {
-      ctx.beginPath();
-      ctx.moveTo(points[0][0], points[0][1]);
-      if (points.length === 1) ctx.lineTo(points[0][0] + 0.01, points[0][1]);
-      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
-      ctx.stroke();
+    const settled = strokes.length - (stroke ? 1 : 0);
+    const key = `${w} ${h} ${ratio} ${f.left} ${f.top} ${f.k}`;
+    if (key === layout && baked === settled && stroke) {
+      // Only the line being drawn changed: repaint the box around it. It only grows, so the box also covers the
+      // pixels it left in the previous frame; the clip keeps its glow from piling up outside the box.
+      const m = ratio * f.k, pad = (LINE_WIDTH / 2 + 18) * m + 2;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [px, py] of stroke) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+      const left = Math.max(0, Math.floor(ratio * f.left + x0 * m - pad)), top = Math.max(0, Math.floor(ratio * f.top + y0 * m - pad));
+      const right = Math.min(w, Math.ceil(ratio * f.left + x1 * m + pad)), bottom = Math.min(h, Math.ceil(ratio * f.top + y1 * m + pad));
+      if (right <= left || bottom <= top) return;
+      ctx.clearRect(left, top, right - left, bottom - top);
+      if (baked) ctx.drawImage(ink, left, top, right - left, bottom - top, left, top, right - left, bottom - top);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+      style(ctx, ratio, f);
+      trace(ctx, stroke);
+      ctx.restore();
+      return;
+    }
+    ctx.clearRect(0, 0, w, h);
+    if (key !== layout || baked > settled) {
+      // New size, position or pixel ratio (or strokes removed): redraw the finished strokes from their points.
+      ink.width = w; ink.height = h; layout = key; baked = 0;
+    }
+    if (baked < settled) {
+      style(inkCtx, ratio, f);
+      while (baked < settled) trace(inkCtx, strokes[baked++]);
+    }
+    if (baked) ctx.drawImage(ink, 0, 0);
+    if (baked < strokes.length) {
+      style(ctx, ratio, f);
+      for (let i = baked; i < strokes.length; i += 1) trace(ctx, strokes[i]);
     }
   }
+  function schedule() { if (!pending) pending = requestAnimationFrame(paint); }
   function clear() { strokes = []; stroke = null; start = null; paint(); }
   function render() {
     const on = isOn() && !exportMode;
@@ -195,7 +243,7 @@ export function createPointer({ container = document.body, stage = null, button 
         }
         stroke.push(toStage(e.clientX, e.clientY));
       }
-      if (stroke) paint();
+      if (stroke) schedule();
     }
   }
   function down(event) {
@@ -208,7 +256,7 @@ export function createPointer({ container = document.body, stage = null, button 
     stroke = null;
   }
   function up() {
-    if (stroke) swallowClick = true;
+    if (stroke) { swallowClick = true; schedule(); }
     start = null; stroke = null;
   }
   function keyDown(event) {
@@ -242,8 +290,14 @@ export function createPointer({ container = document.body, stage = null, button 
     document.addEventListener("dragstart", event => { if (isOn()) event.preventDefault(); }, true);
     document.addEventListener("selectstart", event => { if (isOn() && !event.target.closest?.("input,textarea,[contenteditable=true]")) event.preventDefault(); }, true);
     document.documentElement.addEventListener("pointerleave", () => { inside = false; render(); });
-    window.addEventListener("resize", paint);
-    if (stage) new ResizeObserver(paint).observe(stage);
+    window.addEventListener("resize", schedule);
+    // The deck fits the stage from a ResizeObserver on its parent, created before this one, so this callback sees the
+    // new stage position and repaints in the same frame.
+    if (stage) {
+      const observer = new ResizeObserver(paint);
+      observer.observe(stage);
+      if (stage.parentElement) observer.observe(stage.parentElement);
+    }
     window.addEventListener("blur", reset);
     document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
     button?.addEventListener("click", () => setOn(!toggled));
