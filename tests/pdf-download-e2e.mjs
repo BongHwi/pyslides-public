@@ -86,8 +86,9 @@ try {
 
   await check("a-changed-build-is-exported-again", async () => {
     fs.writeFileSync(path.join(folder, "deck.py"), fs.readFileSync(path.join(folder, "deck.py"), "utf8").replace("Alpha slide", "Gamma slide"));
-    const r = spawnSync("python3", ["-m", "pyslides", "build", folder], { cwd: repo, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
+    // serve rebuilds by itself after the change (see watch-e2e); wait for it.
+    for (let i = 0; i < 50 && !/Rebuilt/.test(log()); i++) await new Promise(r => setTimeout(r, 200));
+    assert.match(log(), /Rebuilt/);
     const response = await fetch(new URL("__pyslides__/deck.pdf", url));
     assert.equal(response.status, 200);
     const file = path.join(work, "changed.pdf");

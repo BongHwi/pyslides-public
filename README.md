@@ -52,13 +52,13 @@ Presenting needs only Python. If Playwright cannot find a browser, set `PYSLIDES
 python3 -m pyslides new my-talk --title "My talk"        # create decks/my-talk from the template
 python3 -m pyslides list                                  # list the decks
 python3 -m pyslides serve my-talk                         # build and present at http://127.0.0.1:8765/
-python3 -m pyslides build my-talk                         # build only (reloads the browser if a server is running)
+python3 -m pyslides build my-talk                         # build only (a running serve rebuilds by itself)
 python3 -m pyslides check my-talk                         # screenshot every slide and step -> decks/my-talk/export/check/index.html
 python3 -m pyslides pdf my-talk                           # decks/my-talk/export/my-talk.pdf
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-Every subcommand has `--help`. `serve` takes `--port`, `--host`, `--no-browser` and `--no-pdf`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
+Every subcommand has `--help`. `serve` takes `--port`, `--host`, `--no-browser`, `--no-pdf` and `--no-watch`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
 
 ## Demo deck
 
@@ -90,6 +90,7 @@ Before writing custom code for a deck, check whether the engine already does it.
 | Layout check | `check` reports overflow, content clipped inside a box, figures cut off at an edge, LaTeX and JavaScript errors and missing files; `data-scroll` marks intended scrolling | [Layouts](AUTHORING.md#layouts) |
 | Profiles | `PYSLIDES_PROFILE` or `--profile` for author, institute, logos and fonts | [Profiles](AUTHORING.md#profiles) |
 | PDF | `pdf` (one page per step), `pdf --vector` (selectable text and links) | [PDF export](AUTHORING.md#pdf-export) |
+| Live updates | A running `serve` rebuilds when the deck, profile or engine files change and open pages reload on the same slide; after an engine update (`git pull`, `git submodule update`) it restarts itself on the same port. A deck that fails to build keeps the last good build. `--no-watch` turns it off | [Commands](AUTHORING.md#commands) |
 | PDF from the browser | Under `serve`, the **PDF** button or P downloads a vector PDF of every slide and step, made on the server and reused until the build changes; `serve --no-pdf` turns it off | [PDF export](AUTHORING.md#pdf-export) |
 
 `decks/demo` uses most of these; `decks/presenter-demo` shows laser cues and related slides.
@@ -145,7 +146,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch and pdf-download suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
+`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch, pdf-download and watch suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
 
 ## Repository layout
 

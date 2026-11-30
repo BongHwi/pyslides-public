@@ -100,12 +100,12 @@ def load_profile(folder: Path) -> dict:
     return data
 
 
-def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | None = None) -> Path:
-    """Build <folder>/build. `profile` is the --profile value; without it $PYSLIDES_PROFILE is used."""
+def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | None = None, output: Path | None = None) -> Path:
+    """Build <folder>/build (or `output`). `profile` is the --profile value; without it $PYSLIDES_PROFILE is used."""
     profile_dir = resolve_profile(profile)
     profile_theme = load_profile(profile_dir) if profile_dir else {}
     deck = deck or load_deck(folder)
-    output = folder / "build"
+    output = output or folder / "build"
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
