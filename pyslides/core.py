@@ -298,15 +298,17 @@ class Renderer:
 </article>'''
         blocks = "".join(self.block(block, slide) for block in slide.blocks)
         byline = f"{author}&emsp;({short_institute})" if author and short_institute else author or short_institute
+        subtitle = f'<p class="framesubtitle">{inline(slide.eyebrow)}</p>' if slide.eyebrow else ""  # no eyebrow, no gap
         return f'''<article class="{classes}" {attrs}>
-<header class="slide-heading frametitle"><h1 id="title-{escape(slide.id)}">{inline(slide.title)}</h1><p class="framesubtitle">{inline(slide.eyebrow)}</p>{status}</header>
+<header class="slide-heading frametitle"><h1 id="title-{escape(slide.id)}">{inline(slide.title)}</h1>{subtitle}{status}</header>
 <div class="slide-body layout-{escape(slide.layout)}">{blocks}</div>
 <footer class="footline"><span>{byline}</span><span>{short_title}</span><span>{date}<span class="frameno">{index+1} / {total}</span><span class="stepdots" aria-hidden="true">{"<i></i>" * len(slide.steps)}</span></span></footer>
 {notes}
 </article>'''
 
 
-LAYOUTS = {"title", "default", "columns", "rows", "figure", "figure-left"}
+LAYOUTS = {"title", "default", "columns", "rows", "figure", "figure-left", "figure-wide"}
+ENGINE_IDS = ("chooser", "fullscreen", "next", "openChooser", "presentation", "previous", "slides", "stage")
 SAFE_ID = re.compile(r"[A-Za-z][\w-]*")
 
 
@@ -326,7 +328,8 @@ def validate_slides(slides: Iterable[Slide], components: Mapping[str, Component]
     layouts = LAYOUTS | set(layouts)
     renderer = Renderer(components, {})
     seen: set[str] = set()
-    element_ids: dict[str, str] = {}
+    # The page around the slides uses these ids; a slide or element with the same id breaks its buttons.
+    element_ids: dict[str, str] = {ident: "the engine's page" for ident in ENGINE_IDS}
     for slide in slides:
         if not slide.id.isascii() or not slide.id.replace("-", "").isalnum():
             raise ValueError(f"Slide id must be stable ASCII letters/numbers/hyphens: {slide.id}")
@@ -390,7 +393,8 @@ def validate_slides(slides: Iterable[Slide], components: Mapping[str, Component]
         for ident in (slide.id, f"title-{slide.id}", *re.findall(r'\sid="([^"]+)"', markup)):
             if ident in element_ids:
                 raise ValueError(f"Duplicate element id {ident!r} on {slide.id} and {element_ids[ident]}: "
-                                 "a slide id equals an element id, or one component is used on two slides")
+                                 "a slide id equals an element id, one component is used on two slides, or an id is one the engine reserves "
+                                 f"({', '.join(ENGINE_IDS)})")
             element_ids[ident] = slide.id
         runtime = {ident for block in slide.blocks if block.component for ident in components[block.component].runtime_ids}
         dial_id = re.escape(slide.dial)

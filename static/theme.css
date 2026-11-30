@@ -61,6 +61,7 @@ b,strong{font-weight:500}
 .layout-rows{grid-template-columns:minmax(0,1fr);justify-items:center}
 /* One large figure on the left, its reading on the right. */
 .layout-figure-left{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.layout-figure-wide{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}
 
 .text-block{font-size:30px;line-height:1.3}
 .text-block p{margin:0 0 .45em}
@@ -109,7 +110,8 @@ input[type=range]{width:100%;accent-color:var(--teal);margin:4px 0 8px}
 .seg+.seg{margin-top:8px}
 .readouts{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:20px;color:var(--ink-soft)}
 .readouts b{color:var(--ink);font-variant-numeric:tabular-nums}
-.block-body p{font-size:22px;line-height:1.35;margin:0}
+/* :where() keeps these at the lowest specificity, so a deck class such as p.note or .note wins. */
+:where(.block-body) p,:where(.block-body) p.caption{font-size:22px;line-height:1.35;margin:0}
 .block-body pre{font:400 20px/1.4 "Latin Modern Math","STIX Two Math","Cambria Math",serif;white-space:pre-wrap;margin:8px 0 0}
 .chart{min-height:180px;flex:1;position:relative}
 .map-canvas{width:100%;height:240px}
@@ -159,6 +161,8 @@ summary{cursor:pointer;color:var(--teal-dark)}
 .title-meta .date{font-size:26px;margin-top:12px}
 
 @media(max-width:900px){.stage-controls{opacity:1}}
+/* Touch screens: grow the controls toward 44 screen px as the stage scales down (capped so they never cover the slide). */
+@media(pointer:coarse){.stage-controls{opacity:1}.stage-controls button{font-size:clamp(15px,calc(15px / var(--stage-scale,1)),36px);min-height:clamp(32px,calc(44px / var(--stage-scale,1)),96px);min-width:clamp(32px,calc(44px / var(--stage-scale,1)),96px)}}
 
 /* Source renderer tokens and chart primitives on the light canvas. */
 .chart{position:relative;width:100%;min-width:0;flex:0 0 auto}
@@ -203,3 +207,20 @@ input[type=range].is-driven{outline-offset:6px}
 /* Inline math in text: $...$ in any text field. */
 .tex-inline .katex{font-size:1em}
 .katex-error{color:var(--alert);font-family:var(--f-mono);font-size:.8em}
+
+/* theme text_size "large": everything bigger, for a projector in a meeting room or a phone. :where() keeps each
+   rule at the specificity of the rule it enlarges, so deck CSS (loaded later) still wins. */
+:where([data-text-size=large]) .framesubtitle{font-size:32px}
+:where([data-text-size=large]) .text-block{font-size:40px}
+:where([data-text-size=large]) .text-block.beamer-block .block-body{font-size:36px}
+:where([data-text-size=large]) .block-title,:where([data-text-size=large]) .block-title h3{font-size:32px}
+:where([data-text-size=large] .block-body) p,:where([data-text-size=large] .block-body) p.caption{font-size:32px}
+:where([data-text-size=large]) .layer-grid li{font-size:38px}
+:where([data-text-size=large]) .equation .tex{font-size:38px}
+:where([data-text-size=large]) .caption{font-size:26px}
+:where([data-text-size=large]) .controls label,:where([data-text-size=large]) .block-body label{font-size:30px}
+:where([data-text-size=large]) .button-row button,:where([data-text-size=large]) .seg button{font-size:28px;padding:8px 16px}
+:where([data-text-size=large]) .readouts{font-size:28px}
+:where([data-text-size=large]) table{font-size:28px}
+:where([data-text-size=large]) .chart text,:where([data-text-size=large]) .chart .axis-label,:where([data-text-size=large]) .chart .dlabel,:where([data-text-size=large]) .chart .shade-label{font-size:28px}
+:where([data-text-size=large]) .legend,:where([data-text-size=large]) .tip{font-size:26px}

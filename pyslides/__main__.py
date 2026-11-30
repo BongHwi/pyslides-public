@@ -117,13 +117,16 @@ def cmd_build(a) -> int:
 def cmd_serve(a) -> int:
     output = build_site(deck_dir(a.deck), profile=a.profile)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", a.port), handler_for(output))
+        server = ThreadingHTTPServer((a.host, a.port), handler_for(output))
     except OSError as error:
-        print(f"Cannot listen on 127.0.0.1:{a.port} ({error.strerror}). If the deck is already served there, "
+        print(f"Cannot listen on {a.host}:{a.port} ({error.strerror}). If the deck is already served there, "
               f"run `build` and reload the browser; otherwise use --port N, or --port 0 for any free port.", file=sys.stderr)
         return 1
+    # The ready line always names a loopback URL, which this machine can open whatever --host is.
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"PySlides ready: {url}", flush=True)
+    if a.host not in ("127.0.0.1", "localhost"):
+        print(f"Listening on {a.host}:{server.server_address[1]}: other devices on that network can open the deck too.", flush=True)
     if not a.no_browser:
         threading.Timer(.6, lambda: webbrowser.open(url)).start()
     try:
@@ -181,9 +184,11 @@ def main(argv=None) -> int:
     b.add_argument("deck")
     profile_option(b)
     b.set_defaults(run=cmd_build)
-    s = sub.add_parser("serve", help="build and present on 127.0.0.1")
+    s = sub.add_parser("serve", help="build and present on 127.0.0.1 (or --host)")
     s.add_argument("deck")
     s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1, this machine only); "
+                   "0.0.0.0 lets phones on the same network or tailnet open it")
     s.add_argument("--no-browser", action="store_true")
     profile_option(s)
     s.set_defaults(run=cmd_serve)

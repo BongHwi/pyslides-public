@@ -95,6 +95,30 @@ try {
       if (r.right > stage.right + 2 || r.bottom > stage.bottom + 2) problems.push(`${el.className || el.tagName} leaves the frame`);
       else if (foot && r.bottom > foot.top + 2) problems.push(`${el.className || el.tagName} runs into the footline by ${Math.round((r.bottom - foot.top) / k)} px`);
     }
+    // Content cut off inside the slide: a box with overflow other than visible that holds more than it shows
+    // (a table scroll area with hidden rows), or a figure that sticks out of such a box. data-scroll opts out, and
+    // closed <details> overlays are skipped because nobody sees them until they open.
+    const label = el => el.id ? "#" + el.id : (typeof el.className === "string" && el.className ? el.className.split(" ")[0] : el.tagName.toLowerCase());
+    const clips = el => { const cs = getComputedStyle(el); return cs.overflowX !== "visible" || cs.overflowY !== "visible"; };
+    for (const el of body ? body.querySelectorAll("*") : []) {
+      if (el.closest("[data-scroll], [data-tex], .katex, details:not([open])") || !el.clientHeight || !clips(el)) continue;
+      // Vertical only: a label trimmed at the side of a narrow bar segment is a design choice, hidden rows are not.
+      const dy = el.scrollHeight - el.clientHeight;
+      if (dy > 2) problems.push(`${label(el)} hides ${dy} px of its content below its bottom edge`);
+    }
+    for (const el of body ? body.querySelectorAll("svg, img, canvas, video, table") : []) {
+      if (el.closest("[data-scroll], details:not([open])") || el.ownerSVGElement) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      for (let box = el.parentElement; box && box !== slide; box = box.parentElement) {
+        if (!clips(box)) continue;
+        const c = box.getBoundingClientRect(), cut = Math.max(r.bottom - c.bottom, r.right - c.right, c.top - r.top, c.left - r.left);
+        // Entirely outside the box means hidden on purpose (a collapsed panel that a step opens); only a partial cut is a problem.
+        const outside = r.top >= c.bottom || r.bottom <= c.top || r.left >= c.right || r.right <= c.left;
+        if (outside) break;
+        if (cut > 2) { problems.push(`${label(el)} is cut off by ${Math.round(cut / k)} px at the edge of ${label(box)}`); break; }
+      }
+    }
     for (const el of slide.querySelectorAll(".katex-error"))
       problems.push(`LaTeX error: ${el.getAttribute("title") || el.textContent}`);
     return problems;

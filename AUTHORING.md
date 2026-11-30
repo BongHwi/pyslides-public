@@ -42,6 +42,7 @@ The `theme` keys you change most often are listed here. All defaults are empty.
 - `institute`, `short_institute`: the affiliation. `institute` is a tuple with one line per entry. A single string is also accepted, and blank entries are skipped. `short_institute` appears in the left cell of the footer as `author (short_institute)`.
 - `title_logos`: paths of the title-page logos, for example `"logos/a.svg"` for a file under the deck's `assets/`.
 - `short_title`, `date`: shown in the footer.
+- `text_size`: `"normal"` (default) or `"large"`. Large makes body text, bullets, captions, buttons, sliders, tables and chart labels bigger (body text about 32–40 px), for a meeting-room projector or a phone. Pair it with fewer words per slide.
 
 An empty value draws nothing in its place. The left footer cell shows `author (short_institute)` only when both are set, the one that is set when only one is, and nothing when neither is. The title page makes no logo box when there are no logos, and no empty author, institute or date line. Without logos the title block therefore sits about 66 px higher than with logos. To avoid repeating your name and affiliation in every deck, use a [profile](#profiles).
 
@@ -51,10 +52,10 @@ An empty value draws nothing in its place. The left footer cell shows `author (s
 Slide(id, section, title, eyebrow, blocks, layout="default", notes="", steps=())
 ```
 
-- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`).
+- `id`: ASCII letters, digits and hyphens only. The URL `#id` goes straight to the slide. Keep the id when you reorder slides. The build fails if it collides with an element id inside a component (such as `freq`) or with an id the engine's page uses: `chooser`, `fullscreen`, `next`, `openChooser`, `presentation`, `previous`, `slides`, `stage`.
 - `section`: the segment of the progress bar at the top. Use the same name for consecutive slides.
-- `title`: the frametitle. Write the claim of the slide as a sentence, not a topic.
-- `eyebrow`: the framesubtitle. If it starts with `FIG n · ...`, the caption of the figure on that slide becomes `Figure n:`.
+- `title`: the frametitle. Keep it short; a topic word or short phrase reads best on screen.
+- `eyebrow`: the framesubtitle. If it starts with `FIG n · ...`, the caption of the figure on that slide becomes `Figure n:`. An empty eyebrow (`""`) leaves no line and no gap under the title.
 - `notes`: goes into the HTML only and is not shown on screen.
 
 ### Text markup
@@ -95,9 +96,11 @@ All other characters are HTML-escaped. The build fails when the number of `$` is
 | `rows` | One column, centred (for wide equations) |
 | `figure` | Block 1 top left, block 2 (the figure) filling the right, block 3 bottom left |
 | `figure-left` | A wide left column (1.4) and a narrow right column (1) |
+| `figure-wide` | Picture first: a figure column (1.85) and a narrow control column (1) |
 
 - Any other name is a build error. For a new arrangement, define `.layout-<name>` in the deck CSS and list the name in `Deck.layouts`.
-- A slide is a 1600×900 canvas that does not scroll, so overflowing content is cut off. `python3 -m pyslides check <deck>` finds overflow.
+- A slide is a 1600×900 canvas that does not scroll, so overflowing content is cut off. `python3 -m pyslides check <deck>` finds overflow, including content cut off inside a box with `overflow: hidden` or a scroll area (such as table rows below a `.table-scroll`; display math is exempt, since tall glyphs may touch its edge). Put `data-scroll` on an element whose scrolling is intended to skip that check.
+- Engine styles for text inside blocks (`.block-body p`) have the lowest specificity, so a deck rule such as `.note{font-size:40px}` wins without extra selectors.
 
 ## Interactive components
 
@@ -154,6 +157,8 @@ Keys act while the focus is in the slide area. When a control such as an input, 
 | End | Go to the last slide |
 | F (either case) | Toggle fullscreen. Same as the on-screen fullscreen button |
 | Escape | Close the contents. Close an open table. If neither is open, return the focus to the slide area |
+
+On a touch screen, swipe left or right (more than 50 px) to go forward or back, or tap the outer quarter of the screen. Touches that start on a control, a chart, a canvas or a link stay with that element. The on-screen buttons grow toward finger size as the slide is scaled down.
 
 ## Click steps (steps)
 
@@ -301,7 +306,7 @@ my-profile/
 python3 -m pyslides --help                        # every subcommand has --help
 python3 -m pyslides new <name> [--title "..."]   # create decks/<name> (a path creates it there)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--no-browser] [--profile DIR]   # --port 0 picks a free port
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--profile DIR]   # --port 0 picks a free port
 python3 -m pyslides build <name> [--profile DIR]  # if a server is already running, rebuilds and reloads the browser
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # capture every slide and step; check overflow, LaTeX errors and JS errors → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
@@ -311,6 +316,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--scale`: the pixel density of the PDF pages (default 2). `1` gives a smaller file.
 - `--vector`: see [PDF export](#pdf-export) below.
 - `--profile`: see [Profiles](#profiles). The default is the environment variable `PYSLIDES_PROFILE`.
+- `--host`: the address `serve` listens on. The default `127.0.0.1` is this machine only. `--host 0.0.0.0` lets a phone on the same network open `http://<this machine>:<port>/`. To share over Tailscale instead, keep the default and run `tailscale serve --bg --https=<free port> http://127.0.0.1:<port>`; check `tailscale serve status` first so that you do not replace a mapping that serves something else. Map the deck at the root path, because the deck uses absolute paths (see [Known limits](#known-limits)).
 - `check` and `pdf` need Node.js 18 or newer, `npm ci` and `npx playwright install chromium`. Presenting needs only Python 3.11 or newer.
 
 ## PDF export

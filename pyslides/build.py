@@ -125,6 +125,8 @@ def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | Non
     for key in ("institute", "title_logos"):
         if isinstance(theme[key], str):
             theme[key] = (theme[key],)
+    if theme["text_size"] not in ("normal", "large"):
+        raise SystemExit(f"theme text_size must be \"normal\" or \"large\", not {theme['text_size']!r}")
     renderer = Renderer(deck.components, theme, deck.lang)
     ui = {key: escape(value) for key, value in ui_strings(deck.lang).items()}
     slides = deck.slides
@@ -132,7 +134,7 @@ def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | Non
     styles = "".join(f'<link rel="stylesheet" href="/{escape(name)}">' for name in ((PROFILE_CSS,) if has_profile_css else ()) + tuple(deck.styles))
     plugins = escape(json.dumps(["/" + name for name in deck.scripts]))
     index = f'''<!doctype html>
-<html lang="{escape(deck.lang)}" style="{escape(css_variables(theme))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="{escape(deck.lang)}" data-text-size="{escape(str(theme["text_size"]))}" style="{escape(css_variables(theme))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><link rel="icon" href="data:,">
 <title>{escape(deck.title)}</title><link rel="stylesheet" href="/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/fonts/line-seed-jp/line-seed-jp.css"><link rel="stylesheet" href="/fonts/dejavu/dejavu.css"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><link rel="stylesheet" href="/theme.css">{styles}</head>
 <body data-plugins="{plugins}" data-laser-label="{ui['laser']}" data-related-label="{ui['related']}" data-return-label="{ui['return']}"><main class="viewport" id="presentation" tabindex="0" aria-label="{ui['presentation']}">
