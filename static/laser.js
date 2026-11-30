@@ -105,13 +105,20 @@ export function createLaser({ stage, exportMode = false } = {}) {
 // Manual laser pointer: a red dot that follows the mouse or pen while the mode is on, with the system cursor hidden.
 // L held down shows it for as long as the key is held; a short tap of L (under TAP_MS) turns the mode on or off,
 // and so does the on-screen button. Escape and leaving the page turn it off.
+// While it is on, the slide itself receives no pointer input: buttons are not pressed and 3D views do not turn.
 // While the mode is on, dragging on the slide draws red lines (scribbles, underlines, circles). The lines are kept in
 // the 1600 x 900 slide frame, so they stay in place when the window is resized. Turning the mode off, or moving to
 // another slide, clears them. A plain click (no drag) still reaches the slide and the buttons.
 const TAP_MS = 300;
 const DRAG_PX = 4;
 const LINE_WIDTH = 5;
-const NO_DRAW = ".stage-controls,#chooser,.sections,input,button,select,textarea,a,[role=button],[contenteditable=true]";
+// Presenter UI that keeps working while the pointer is on. Everything else on the slide (buttons, sliders, charts,
+// 3D views, links) gets no mouse, pen, touch or wheel input until the pointer is turned off.
+const NO_DRAW = ".stage-controls,#chooser,.sections";
+const SLIDE_AREA = "#slides";
+const BLOCKED = ["pointerdown", "pointerup", "pointermove", "pointerover", "pointerout", "pointerenter", "pointerleave",
+  "mousedown", "mouseup", "mousemove", "mouseover", "mouseout", "mouseenter", "mouseleave", "click", "dblclick",
+  "auxclick", "contextmenu", "wheel", "touchstart", "touchmove", "touchend", "gotpointercapture"];
 
 export function createPointer({ container = document.body, stage = null, button = null, exportMode = false } = {}) {
   let toggled = false;
@@ -219,12 +226,19 @@ export function createPointer({ container = document.body, stage = null, button 
   if (!exportMode) {
     canvas.hidden = true;
     container.append(canvas, dot);
-    document.addEventListener("pointermove", move, { passive: true });
+    document.addEventListener("pointermove", move, { capture: true, passive: true });
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("pointerup", up, true);
     document.addEventListener("pointercancel", up, true);
     // A drag that drew a line must not also click whatever is under its end.
     document.addEventListener("click", event => { if (swallowClick) { swallowClick = false; event.stopPropagation(); event.preventDefault(); } }, true);
+    // Registered after the handlers above, so they still run; stopping here keeps the event from the slide's elements.
+    const block = event => {
+      if (!isOn() || !event.target?.closest?.(SLIDE_AREA) || event.target.closest(NO_DRAW)) return;
+      event.stopImmediatePropagation();
+      if (event.cancelable && event.type !== "pointermove" && event.type !== "touchmove") event.preventDefault();
+    };
+    for (const type of BLOCKED) document.addEventListener(type, block, { capture: true, passive: false });
     document.addEventListener("dragstart", event => { if (isOn()) event.preventDefault(); }, true);
     document.addEventListener("selectstart", event => { if (isOn() && !event.target.closest?.("input,textarea,[contenteditable=true]")) event.preventDefault(); }, true);
     document.documentElement.addEventListener("pointerleave", () => { inside = false; render(); });
