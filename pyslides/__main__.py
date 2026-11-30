@@ -258,6 +258,28 @@ class WebPdf:
             return self.path, 200, ""
 
 
+def scan(folder: Path, suffix: str = "", recursive: bool = True):
+    """(path, mtime_ns, size) of the files in folder whose names end with suffix, skipping OS and editor junk.
+    os.scandir hands over the file type with each name, so only files are stat()ed; symlinked folders are not entered."""
+    try:
+        entries = os.scandir(folder)
+    except OSError:
+        return
+    with entries:
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    if recursive:
+                        yield from scan(Path(entry.path), suffix)
+                    continue
+                if not entry.name.endswith(suffix) or is_junk(entry.name):
+                    continue
+                st = entry.stat()
+            except OSError:
+                continue   # removed between the listing and the stat
+            yield entry.path, st.st_mtime_ns, st.st_size
+
+
 class Watcher:
     """serve's watch on what the served deck is made of. Every second it compares the modification times of
     - the deck: its *.py files and assets/ (build/, export/ and the deck's source folders are not read by the build),
@@ -278,48 +300,52 @@ class Watcher:
         self.port = 0
 
     def deck_files(self):
-        yield from self.folder.glob("*.py")
-        yield from (p for p in (self.folder / "assets").rglob("*"))
+        """(path, mtime_ns, size) of every watched file. Folders themselves are not stamped: a file added, removed or
+        changed inside one shows up as a file of its own."""
+        yield from scan(self.folder, ".py", recursive=False)
+        yield from scan(self.folder / "assets")
         profile = resolve_profile(self.profile)
         if profile:
-            yield profile / "profile.json"
-            yield from (profile / "assets").rglob("*")
-        yield from (REPO / "static").rglob("*")
+            yield from scan(profile, "profile.json", recursive=False)
+            yield from scan(profile / "assets")
+        yield from scan(REPO / "static")
 
     @staticmethod
-    def stamp(paths) -> tuple:
-        out = []
-        for path in paths:
-            if is_junk(path.name):
-                continue
-            try:
-                st = path.stat()
-            except OSError:
-                continue
-            out.append((str(path), st.st_mtime_ns, st.st_size))
-        return tuple(sorted(out))
+    def stamp(entries) -> tuple:
+        return tuple(sorted(entries))
 
     def engine_stamp(self) -> tuple:
-        return self.stamp((REPO / "pyslides").glob("*.py"))
+        return self.stamp(scan(REPO / "pyslides", ".py", recursive=False))
 
     def start(self, server) -> None:
         self.port = server.server_address[1]
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self) -> None:
-        deck, engine = self.stamp(self.deck_files()), self.engine_stamp()
+        deck = engine = None
+        reported = None
         while True:
-            time.sleep(1)
-            now_engine = self.engine_stamp()
-            if now_engine != engine:
-                time.sleep(.5)   # a pull or checkout writes several files; let it finish
-                engine = self.engine_stamp()
-                self.restart()
-            now_deck = self.stamp(self.deck_files())
-            if now_deck != deck:
-                time.sleep(.3)
-                deck = self.stamp(self.deck_files())
-                self.rebuild()
+            # An unexpected error (a folder that vanished mid-scan, a full disk) is reported once and watching goes on.
+            try:
+                if deck is None:
+                    deck, engine = self.stamp(self.deck_files()), self.engine_stamp()
+                time.sleep(1)
+                now_engine = self.engine_stamp()
+                if now_engine != engine:
+                    time.sleep(.5)   # a pull or checkout writes several files; let it finish
+                    engine = self.engine_stamp()
+                    self.restart()
+                now_deck = self.stamp(self.deck_files())
+                if now_deck != deck:
+                    time.sleep(.3)
+                    deck = self.stamp(self.deck_files())
+                    self.rebuild()
+                reported = None
+            except Exception as error:
+                if repr(error) != reported:
+                    reported = repr(error)
+                    print(f"Watching failed, still trying: {error!r}", file=sys.stderr, flush=True)
+                time.sleep(1)
 
     def rebuild(self) -> None:
         try:
