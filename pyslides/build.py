@@ -96,7 +96,7 @@ def load_profile(folder: Path) -> dict:
     try:
         data = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        raise SystemExit(f"{source} is not valid JSON: {error}")
+        raise SystemExit(f"{source} is not valid JSON: {error}") from None
     if not isinstance(data, dict):
         raise SystemExit(f"{source} must hold a JSON object of theme keys, not {type(data).__name__}")
     unknown = sorted(set(data) - set(THEME))
@@ -202,7 +202,6 @@ def _build_into(folder: Path, deck: Deck | None, profile, output: Path) -> None:
     manifest = [{"id": s.id, "title": s.title, "section": s.section, "steps": len(s.steps),
                  "components": [b.component for b in s.blocks if b.component]} for s in slides]
     (output / "presentation.json").write_text(json.dumps({"title": deck.title, "slides": manifest}, ensure_ascii=False, indent=1), encoding="utf-8")
-    return output
 
 
 RESERVED = {"index.html", "presentation.json"}

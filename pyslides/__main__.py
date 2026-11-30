@@ -22,20 +22,23 @@ from .build import DECKS, REPO, build_site, deck_dir, is_junk, load_deck, resolv
 TEMPLATE = REPO / "templates" / "new-deck"
 
 
-_ETAGS: dict[tuple[str, int, int], str] = {}
+_ETAGS: dict[str, tuple[int, int, str]] = {}
 
 
 def file_etag(path: Path) -> str:
-    """A strong ETag from the file's content, remembered per (path, mtime, size) so each file is hashed once per version."""
+    """A strong ETag from the file's content. One entry per path, kept with the file's (mtime, size): a file is hashed
+    again only when it changed, and old versions are not kept."""
     st = path.stat()
-    key = (str(path), st.st_mtime_ns, st.st_size)
-    if key not in _ETAGS:
-        digest = hashlib.sha256()
-        with path.open("rb") as source:
-            while chunk := source.read(1 << 20):
-                digest.update(chunk)
-        _ETAGS[key] = f'"{digest.hexdigest()[:20]}"'
-    return _ETAGS[key]
+    known = _ETAGS.get(str(path))
+    if known and known[:2] == (st.st_mtime_ns, st.st_size):
+        return known[2]
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1 << 20):
+            digest.update(chunk)
+    etag = f'"{digest.hexdigest()[:20]}"'
+    _ETAGS[str(path)] = (st.st_mtime_ns, st.st_size, etag)
+    return etag
 
 
 PDF_PATH = "/__pyslides__/deck.pdf"
