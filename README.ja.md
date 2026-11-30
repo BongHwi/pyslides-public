@@ -86,7 +86,7 @@ python3 -m pyslides serve demo
 | タッチ | スワイプか画面の外側 1/4 のタップで移動。ボタンが指の大きさに近づく | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | クリッカーとダイヤル | PageDown/PageUp でステップを進める。`Slide(..., dial="id")` で range input を回したり動画を前後に送る | [Dial](AUTHORING.md#dial-grab-and-turn) |
 | 3D | `/vendor/three/` の Three.js、`OrbitControls`、`GLTFLoader`(量子化メッシュ)、`BufferGeometryUtils`、`SkeletonUtils` | [Interactive components](AUTHORING.md#interactive-components) |
-| 共有 | 同じネットワークのスマートフォンには `serve --host 0.0.0.0`、または既定の `127.0.0.1` に `tailscale serve`。`serve` は `Cache-Control: no-cache` を送る | [Commands](AUTHORING.md#commands) |
+| 共有 | 同じネットワークのスマートフォンには `serve --host 0.0.0.0`、または既定の `127.0.0.1` に `tailscale serve`。`serve` は `Cache-Control: no-cache` と内容ベースの ETag を送り、ページはエンジンと発表のファイルを `?v=<ハッシュ>` で読み込むので、ブラウザに古いファイルが残らない。を送る | [Commands](AUTHORING.md#commands) |
 | レイアウト検査 | `check` がはみ出し、箱の中で切れた内容、端で切れた図、LaTeX と JavaScript のエラー、見つからないファイルを報告する。意図したスクロールには `data-scroll` | [Layouts](AUTHORING.md#layouts) |
 | プロファイル | `PYSLIDES_PROFILE` か `--profile` で著者、所属、ロゴ、フォント | [Profiles](AUTHORING.md#profiles) |
 | PDF | `pdf`(ステップごとに 1 ページ)、`pdf --vector`(選択できる文字とリンク) | [PDF export](AUTHORING.md#pdf-export) |
@@ -146,7 +146,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` は scaffold、robustness、clicker、vector-pdf、profile、presenter、transitions、touch、pdf-download、watch の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
+`npm test` は scaffold、robustness、clicker、vector-pdf、profile、presenter、transitions、touch、pdf-download、watch、cache の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
 
 ## リポジトリの構成
 

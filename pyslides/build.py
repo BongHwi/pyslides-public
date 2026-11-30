@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
 import re
 import shutil
 import sys
+import tempfile
+import time
+import uuid
 from html import escape
 from pathlib import Path
 
@@ -30,6 +34,10 @@ def deck_dir(name: str | Path) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", text):
         raise SystemExit(f"Deck name must use letters, digits, '.', '_' or '-' (or give a path): {text!r}")
     return (DECKS / text).resolve()
+
+
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:10]
 
 
 def load_deck(folder: Path) -> Deck:
@@ -101,14 +109,46 @@ def load_profile(folder: Path) -> dict:
 
 
 def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | None = None, output: Path | None = None) -> Path:
-    """Build <folder>/build (or `output`). `profile` is the --profile value; without it $PYSLIDES_PROFILE is used."""
+    """Build <folder>/build (or `output`). `profile` is the --profile value; without it $PYSLIDES_PROFILE is used.
+    The build is written to a fresh folder next to it and swapped in at the end, so a server never serves half a build,
+    a failed build leaves the previous one as it was, and two builds of the same deck at once (a watching serve and a
+    `build`) do not write into each other's files."""
+    output = output or folder / "build"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{output.name}-", dir=output.parent))
+    staging.chmod(0o755)   # mkdtemp makes it private; a build is meant to be served
+    try:
+        _build_into(folder, deck, profile, staging)
+        swap_in(staging, output)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return output
+
+
+def swap_in(staging: Path, output: Path) -> None:
+    """Replace the folder `output` with `staging`: two renames, retried while another build is between its two."""
+    for _ in range(100):
+        old = output.with_name(f".{output.name}-old-{uuid.uuid4().hex[:8]}")
+        try:
+            output.rename(old)
+        except FileNotFoundError:
+            old = None
+        try:
+            staging.rename(output)
+            return
+        except OSError:
+            time.sleep(.02)   # another build put its folder in place between the two renames; replace that one
+        finally:
+            if old:
+                shutil.rmtree(old, ignore_errors=True)
+    raise SystemExit(f"Could not replace {output}: another process keeps writing it")
+
+
+def _build_into(folder: Path, deck: Deck | None, profile, output: Path) -> None:
     profile_dir = resolve_profile(profile)
     profile_theme = load_profile(profile_dir) if profile_dir else {}
     deck = deck or load_deck(folder)
-    output = output or folder / "build"
-    if output.exists():
-        shutil.rmtree(output)
-    output.mkdir(parents=True)
+    output.mkdir(parents=True, exist_ok=True)
     for name in ENGINE_FILES:
         shutil.copy2(STATIC / name, output / name)
     for directory in ENGINE_DIRS:
@@ -131,17 +171,25 @@ def build_site(folder: Path, deck: Deck | None = None, profile: str | Path | Non
     ui = {key: escape(value) for key, value in ui_strings(deck.lang).items()}
     slides = deck.slides
     frames = "\n".join(renderer.slide(slide, i, len(slides)) for i, slide in enumerate(slides))
-    styles = "".join(f'<link rel="stylesheet" href="/{escape(name)}">' for name in ((PROFILE_CSS,) if has_profile_css else ()) + tuple(deck.styles))
-    plugins = escape(json.dumps(["/" + name for name in deck.scripts]))
+    # Every URL the page names, and every JavaScript module through an import map, carries ?v=<hash of the file>, so a
+    # browser that cached an older engine or deck file (even under heuristic caching, without asking the server) loads
+    # the new one as soon as the page itself is fetched again. Modules import each other by plain paths ("/steps.js",
+    # "./lab.js"); the import map turns those into the versioned URLs as well.
+    v = lambda name: f"/{name}?v={file_hash(output / name)}"
+    modules = {"/" + str(p.relative_to(output)).replace(os.sep, "/"): v(str(p.relative_to(output)).replace(os.sep, "/"))
+               for p in sorted(output.rglob("*")) if p.suffix in (".js", ".mjs") and p.is_file()}
+    importmap = json.dumps({"imports": modules}, separators=(",", ":")).replace("</", "<\\/")
+    styles = "".join(f'<link rel="stylesheet" href="{escape(v(name))}">' for name in ((PROFILE_CSS,) if has_profile_css else ()) + tuple(deck.styles))
+    plugins = escape(json.dumps([v(name) for name in deck.scripts]))
     index = f'''<!doctype html>
 <html lang="{escape(deck.lang)}" data-text-size="{escape(str(theme["text_size"]))}" style="{escape(css_variables(theme))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><link rel="icon" href="data:,">
-<title>{escape(deck.title)}</title><link rel="stylesheet" href="/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/fonts/line-seed-jp/line-seed-jp.css"><link rel="stylesheet" href="/fonts/dejavu/dejavu.css"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><link rel="stylesheet" href="/theme.css">{styles}</head>
+<title>{escape(deck.title)}</title><link rel="stylesheet" href="{v('fonts/pretendard/pretendard.css')}"><link rel="stylesheet" href="{v('fonts/line-seed-jp/line-seed-jp.css')}"><link rel="stylesheet" href="{v('fonts/dejavu/dejavu.css')}"><link rel="stylesheet" href="{v('vendor/katex/katex.min.css')}"><link rel="stylesheet" href="{v('theme.css')}">{styles}<script type="importmap">{importmap}</script></head>
 <body data-plugins="{plugins}" data-laser-label="{ui['laser']}" data-related-label="{ui['related']}" data-return-label="{ui['return']}"><main class="viewport" id="presentation" tabindex="0" aria-label="{ui['presentation']}">
 <div class="stage-shell"><div class="stage" id="stage"><nav class="sections miniframes" aria-label="{ui['sections']}">{miniframes(slides)}</nav>
 <div id="slides" aria-live="off">{frames}</div><aside class="chooser" id="chooser" hidden aria-label="{ui['chooser']}"><button class="overlay-close" aria-label="{ui['close_label']}">{ui['close']}</button><ol></ol></aside>
 <div class="stage-controls"><button id="previous" aria-label="{ui['previous_label']}">{ui['previous']}</button><button id="openChooser" aria-label="{ui['contents_label']}">{ui['contents']}</button><button id="fullscreen" aria-label="{ui['fullscreen_label']}">{ui['fullscreen']}</button><button id="downloadPdf" hidden aria-label="{ui['pdf_label']}" title="{ui['pdf_label']} (P)" data-busy="{ui['pdf_busy']}" data-failed="{ui['pdf_failed']}">{ui['pdf']}</button><button id="laserPointer" aria-pressed="false" aria-label="{ui['pointer_label']}" title="{ui['pointer_label']} (L)">{ui['pointer']}</button><button id="next" aria-label="{ui['next_label']}">{ui['next']}</button></div>
-</div></div></main><script src="/vendor/katex/katex.min.js"></script><script type="module" src="/slides.js"></script></body></html>'''
+</div></div></main><script src="{v('vendor/katex/katex.min.js')}"></script><script type="module" src="{v('slides.js')}"></script></body></html>'''
     (output / "index.html").write_text(index, encoding="utf-8")
     manifest = [{"id": s.id, "title": s.title, "section": s.section, "steps": len(s.steps),
                  "components": [b.component for b in s.blocks if b.component]} for s in slides]
