@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-모든 하위 명령에 `--help`가 있다. `serve`는 `--port`, `--host`, `--no-browser`, `check`와 `pdf`는 `-o`, `pdf`는 `--scale`, `build`, `serve`, `check`, `pdf`는 `--profile`을 받는다. 옵션 전체는 작성 가이드에 있다.
+모든 하위 명령에 `--help`가 있다. `serve`는 `--port`, `--host`, `--no-browser`, `--no-pdf`, `check`와 `pdf`는 `-o`, `pdf`는 `--scale`, `build`, `serve`, `check`, `pdf`는 `--profile`을 받는다. 옵션 전체는 작성 가이드에 있다.
 
 ## 데모 발표
 
@@ -89,6 +89,7 @@ python3 -m pyslides serve demo
 | 레이아웃 검사 | `check`가 넘침, 상자 안에서 잘린 내용, 가장자리에서 잘린 그림, LaTeX와 JavaScript 오류, 없는 파일을 알린다. 의도한 스크롤에는 `data-scroll` | [레이아웃](AUTHORING.ko.md#레이아웃) |
 | 프로필 | `PYSLIDES_PROFILE`이나 `--profile`로 저자, 소속, 로고, 글꼴 | [프로필](AUTHORING.ko.md#프로필) |
 | PDF | `pdf`(단계마다 한 쪽), `pdf --vector`(선택되는 글자와 링크) | [PDF 내보내기](AUTHORING.ko.md#pdf-내보내기) |
+| 브라우저에서 PDF 받기 | `serve`로 연 발표에서 **PDF** 버튼이나 P 키로 모든 장과 단계의 벡터 PDF를 받는다. 서버가 만들고 빌드가 바뀔 때까지 다시 쓴다. `serve --no-pdf`로 끈다 | [PDF 내보내기](AUTHORING.ko.md#pdf-내보내기) |
 
 `decks/demo`가 대부분을 쓰고, `decks/presenter-demo`가 레이저 큐와 관련 슬라이드를 보여 준다.
 
@@ -143,7 +144,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test`는 scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch 묶음을 실행한다. 모든 묶음은 셸에 설정된 `PYSLIDES_PROFILE`을 무시한다. Playwright가 브라우저를 찾지 못하면 `npx playwright install chromium`을 실행하거나 `PYSLIDES_BROWSER_EXECUTABLE`을 설정한다. `test:demo`는 `PYSLIDES_URL`이 있으면 그 주소를 서버로 쓴다.
+`npm test`는 scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch, pdf-download 묶음을 실행한다. 모든 묶음은 셸에 설정된 `PYSLIDES_PROFILE`을 무시한다. Playwright가 브라우저를 찾지 못하면 `npx playwright install chromium`을 실행하거나 `PYSLIDES_BROWSER_EXECUTABLE`을 설정한다. `test:demo`는 `PYSLIDES_URL`이 있으면 그 주소를 서버로 쓴다.
 
 ## 저장소 구조
 

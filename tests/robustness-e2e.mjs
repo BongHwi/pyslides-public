@@ -313,9 +313,9 @@ SLIDES = (${slide("a", 'component("ctl", "c")', ', steps=(step(click("button:::n
       await page.close();
     }
     assert.deepEqual(seen["ui-ko"].buttons, ["← 이전", "목차", "전체 화면", "다음 →"]);
-    assert.deepEqual(seen["ui-ko"].labels, ["Interactive slide presentation", "발표 섹션", "발표자 노트", "슬라이드 선택", "선택 창 닫기", "이전 슬라이드", "슬라이드 목차 열기", "전체 화면 전환", "다음 슬라이드"]);
+    assert.deepEqual(seen["ui-ko"].labels, ["Interactive slide presentation", "발표 섹션", "발표자 노트", "슬라이드 선택", "선택 창 닫기", "이전 슬라이드", "슬라이드 목차 열기", "전체 화면 전환", "PDF 다운로드", "다음 슬라이드"]);
     const english = { buttons: ["← Previous", "Contents", "Full screen", "Next →"],
-      labels: ["Interactive slide presentation", "Presentation sections", "Presenter notes", "Slide list", "Close chooser", "Previous slide", "Open slide list", "Toggle full screen", "Next slide"] };
+      labels: ["Interactive slide presentation", "Presentation sections", "Presenter notes", "Slide list", "Close chooser", "Previous slide", "Open slide list", "Toggle full screen", "Download PDF", "Next slide"] };
     for (const name of ["ui-en", "ui-enus", "ui-fr"]) assert.deepEqual({ buttons: seen[name].buttons, labels: seen[name].labels }, english, name);
     assert.equal(seen["ui-en"].lang, "en");
     assert.equal(seen["ui-ja"].buttons[2], "全画面");

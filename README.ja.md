@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-すべてのサブコマンドに `--help` があります。`serve` は `--port`、`--host`、`--no-browser`、`check` と `pdf` は `-o`、`pdf` は `--scale`、`build`、`serve`、`check`、`pdf` は `--profile` を受け付けます。オプションの詳細は執筆ガイドにあります。
+すべてのサブコマンドに `--help` があります。`serve` は `--port`、`--host`、`--no-browser`、`--no-pdf`、`check` と `pdf` は `-o`、`pdf` は `--scale`、`build`、`serve`、`check`、`pdf` は `--profile` を受け付けます。オプションの詳細は執筆ガイドにあります。
 
 ## デモ発表
 
@@ -89,6 +89,7 @@ python3 -m pyslides serve demo
 | レイアウト検査 | `check` がはみ出し、箱の中で切れた内容、端で切れた図、LaTeX と JavaScript のエラー、見つからないファイルを報告する。意図したスクロールには `data-scroll` | [Layouts](AUTHORING.md#layouts) |
 | プロファイル | `PYSLIDES_PROFILE` か `--profile` で著者、所属、ロゴ、フォント | [Profiles](AUTHORING.md#profiles) |
 | PDF | `pdf`(ステップごとに 1 ページ)、`pdf --vector`(選択できる文字とリンク) | [PDF export](AUTHORING.md#pdf-export) |
+| ブラウザから PDF | `serve` で開いた発表では **PDF** ボタンか P キーで、全スライドと全ステップのベクター PDF をダウンロードできる。サーバーが作り、ビルドが変わるまで再利用する。`serve --no-pdf` で無効 | [PDF export](AUTHORING.md#pdf-export) |
 
 `decks/demo` がほとんどを使い、`decks/presenter-demo` がレーザーキューと関連スライドを示します。
 
@@ -143,7 +144,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` は scaffold、robustness、clicker、vector-pdf、profile、presenter、transitions、touch の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
+`npm test` は scaffold、robustness、clicker、vector-pdf、profile、presenter、transitions、touch、pdf-download の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
 
 ## リポジトリの構成
 

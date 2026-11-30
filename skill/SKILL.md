@@ -40,7 +40,7 @@ fi
 - Read `AUTHORING.md` completely. It lists every block, layout, theme key, inline markup, component option, plugin hook, step action and known limit.
 - Read `templates/new-deck/deck.py` and `templates/new-deck/assets/deck.js`. They are the smallest complete deck.
 - For 3D, a live calculation, a worker, a dial or many charts, read the matching part of `decks/demo/` (`deck.py` and the files in `assets/`) and copy its patterns.
-- Before writing custom JavaScript for a deck, check the feature table in `README.md` ("Features at a glance"), which links each built-in feature to its AUTHORING section. Built in: click steps; laser cues (`Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`) and links to backup slides with a Return (`related=(("id", "Label"),)`), shown in `decks/presenter-demo`; continuous transitions (`onLeave`/`onShow` with `{from, to, direction}`, `rectIn`, `flyFrom`); `layout="figure-wide"`; `theme={"text_size": "large"}`; `table(..., height=)`; touch swipe and tap; the dial; Three.js with `GLTFLoader`, `BufferGeometryUtils` and `SkeletonUtils`; `serve --host`; and the `check` clipping rules (`data-scroll` opts out). Use the built-in feature instead of re-implementing it in a deck.
+- Before writing custom JavaScript for a deck, check the feature table in `README.md` ("Features at a glance"), which links each built-in feature to its AUTHORING section. Built in: click steps; laser cues (`Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`) and links to backup slides with a Return (`related=(("id", "Label"),)`), shown in `decks/presenter-demo`; continuous transitions (`onLeave`/`onShow` with `{from, to, direction}`, `rectIn`, `flyFrom`); `layout="figure-wide"`; `theme={"text_size": "large"}`; `table(..., height=)`; touch swipe and tap; the dial; Three.js with `GLTFLoader`, `BufferGeometryUtils` and `SkeletonUtils`; `serve --host`; the PDF button (or P) that downloads a vector PDF from a deck opened with `serve` (`serve --no-pdf` turns it off); and the `check` clipping rules (`data-scroll` opts out). Use the built-in feature instead of re-implementing it in a deck.
 - Run `python3 -m pyslides list` to see the existing decks. When the user names an existing talk, edit that deck instead of making a new one.
 
 ## 3. Plan the talk with the user's material
@@ -91,6 +91,7 @@ python3 -m pyslides check <name>      # exit 0 required; writes export/check/ind
 - If 8765 is busy, the server says so and exits. Use `--port 0`, which picks a free port, and read the URL from the `PySlides ready:` line. Give the user that URL.
 - After later edits, run `python3 -m pyslides build <name>` and ask the user to reload the browser. Do not start a second server.
 - `python3 -m pyslides pdf <name>` writes `decks/<name>/export/<name>.pdf`, with one page per slide and per step. Use `--scale 1` for a smaller file. Add `--vector` for selectable text, vector figures and PDF links (`<canvas>`/WebGL stays an image).
+- A deck opened from `serve` also has a **PDF** button (or P) that downloads the same vector PDF from the browser, so a viewer of the served deck can take a PDF without a command. The first download exports (seconds to a minute); later ones reuse the file until the build changes.
 
 ## 7. Save
 
