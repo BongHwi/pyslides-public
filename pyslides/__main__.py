@@ -141,6 +141,11 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             self.range_left = end - start + 1
             return source
 
+        def list_directory(self, path):
+            # A folder without index.html is not a page of the deck; do not show what is in it.
+            self.send_error(404, "File not found")
+            return None
+
         def copyfile(self, source, outputfile):
             left, self.range_left = getattr(self, "range_left", None), None
             if left is None:

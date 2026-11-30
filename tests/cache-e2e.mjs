@@ -1,5 +1,5 @@
 // E2E for browser caching under serve: files revalidate by content (ETag), so a file put back with an older
-// modification time is not answered with a stale 304 (the folder URL / included); the page names every engine and deck file with ?v=<hash> and
+// modification time is not answered with a stale 304 (the folder URL / included); a folder without index.html is not listed; the page names every engine and deck file with ?v=<hash> and
 // maps module imports through an import map, so a browser holding an old copy fetches the new one; and an open page
 // that already cached the old engine picks up the new one on its automatic reload.
 // Artifact: artifacts/cache-results.json
@@ -63,6 +63,14 @@ try {
     assert.equal(root.headers.get("etag"), etag);
     assert.equal((await fetch(url, { headers: { "If-None-Match": etag } })).status, 304);
     return etag;
+  });
+
+  await check("folders-are-not-listed", async () => {
+    const listing = await fetch(url + "vendor/");
+    assert.equal(listing.status, 404);
+    assert.doesNotMatch(await listing.text(), /Directory listing/);
+    assert.equal((await fetch(url + "vendor", { redirect: "manual" })).status, 301);   // http.server still adds the slash first
+    return "404";
   });
 
   await check("urls-and-module-imports-carry-a-content-version", async () => {
