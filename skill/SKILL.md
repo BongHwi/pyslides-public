@@ -96,7 +96,7 @@ python3 -m pyslides check <name>      # exit 0 required; writes export/check/ind
 
 - Commit or push only when the user asks.
 - A deck lives in `decks/<name>/`, and `build/` and `export/` are ignored by git.
-- When you add or change an engine feature, document it in the same change: `AUTHORING.md` and `AUTHORING.ko.md`, the feature table in each README, and the feature list in section 2 of this skill. The next session finds a feature only through these files.
+- When you add or change an engine feature, document it in the same change: `AUTHORING.md` and `AUTHORING.ko.md`, the feature table in each README, and the feature list in section 2 of this skill. A feature that is not listed there is easy to miss.
 - When this skill changes, edit `skill/SKILL.md` in the repository and run `skill/install.sh`.
 
 Report the deck path, the slide and step counts, the `check` result, and the URL or PDF path.
