@@ -48,6 +48,10 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
     root = root.resolve()
 
     class DeckHandler(SimpleHTTPRequestHandler):
+        # Keep-alive: a page load reuses a few connections instead of opening one per file and per version poll.
+        # Every response must then say where it ends: a Content-Length, or none for 304.
+        protocol_version = "HTTP/1.1"
+
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(root), **kwargs)
 
@@ -128,6 +132,7 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             if start >= size or start > end:
                 self.send_response(416)
                 self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return None
             source = path.open("rb")
