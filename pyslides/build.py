@@ -24,6 +24,10 @@ ENGINE_FILES = ("theme.css", "slides.js", "steps.js", "controls.js", "laser.js")
 ENGINE_DIRS = ("vendor", "fonts")
 PROFILE_ENV = "PYSLIDES_PROFILE"
 PROFILE_CSS = "profile.css"
+JA_FONT = "fonts/line-seed-jp"
+# Kana, CJK ideographs and half-width kana: text the default Latin/Korean font has no glyphs for.
+_JA_TEXT = re.compile(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9f]|lang=["\']?ja\b')
+_TEXT_ASSETS = {".js", ".mjs", ".css", ".svg", ".html", ".json", ".txt", ".md"}
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", "4913"}   # 4913: vim's probe file when it saves
 JUNK_SUFFIXES = ("~", ".swp", ".swx", ".tmp")
 
@@ -32,6 +36,23 @@ def is_junk(name: str) -> bool:
     """Files the OS or an editor leaves next to real ones (Finder, Explorer, vim, backup copies). serve does not
     rebuild when they change and no build copies them; other dotfiles are ordinary assets."""
     return name in JUNK_NAMES or name.startswith("._") or name.endswith(JUNK_SUFFIXES)
+
+
+def needs_ja_font(lang: str, markup: str, output: Path) -> bool:
+    """Whether the build needs the bundled Japanese font (a 209 KB stylesheet of 248 @font-face rules and 7.6 MB of
+    subsets): the deck's language is Japanese, or Japanese text or a lang="ja" mark is in the slides, in a component's
+    HTML, or in a text asset of the deck or profile (scripts and styles that put text on a slide later)."""
+    if lang.lower().replace("_", "-").split("-")[0] == "ja" or _JA_TEXT.search(markup):
+        return True
+    for path in output.rglob("*"):
+        if path.suffix.lower() in _TEXT_ASSETS and path.is_file() and path.relative_to(output).parts[0] not in ENGINE_DIRS \
+                and path.name not in ENGINE_FILES:
+            try:
+                if _JA_TEXT.search(path.read_text(encoding="utf-8")):
+                    return True
+            except (OSError, UnicodeDecodeError):
+                continue
+    return False
 
 
 def deck_dir(name: str | Path) -> Path:
@@ -160,7 +181,9 @@ def _build_into(folder: Path, deck: Deck | None, profile, output: Path) -> None:
     for name in ENGINE_FILES:
         shutil.copy2(STATIC / name, output / name)
     for directory in ENGINE_DIRS:
-        shutil.copytree(STATIC / directory, output / directory)
+        # The Japanese font is added further down, only for a deck that shows Japanese text.
+        shutil.copytree(STATIC / directory, output / directory,
+                        ignore=lambda folder, names: [n for n in names if is_junk(n) or Path(folder, n) == STATIC / JA_FONT])
     provided: set[str] = set()
     if profile_dir:
         copy_assets(profile_dir / "assets", output, "profile ", provided)
@@ -179,6 +202,9 @@ def _build_into(folder: Path, deck: Deck | None, profile, output: Path) -> None:
     ui = {key: escape(value) for key, value in ui_strings(deck.lang).items()}
     slides = deck.slides
     frames = "\n".join(renderer.slide(slide, i, len(slides)) for i, slide in enumerate(slides))
+    ja_font = needs_ja_font(deck.lang, deck.title + frames, output)
+    if ja_font:
+        shutil.copytree(STATIC / JA_FONT, output / JA_FONT)
     # Every URL the page names, and every JavaScript module through an import map, carries ?v=<hash of the file>, so a
     # browser that cached an older engine or deck file (even under heuristic caching, without asking the server) loads
     # the new one as soon as the page itself is fetched again. Modules import each other by plain paths ("/steps.js",
@@ -189,10 +215,11 @@ def _build_into(folder: Path, deck: Deck | None, profile, output: Path) -> None:
     importmap = json.dumps({"imports": modules}, separators=(",", ":")).replace("</", "<\\/")
     styles = "".join(f'<link rel="stylesheet" href="{escape(v(name))}">' for name in ((PROFILE_CSS,) if has_profile_css else ()) + tuple(deck.styles))
     plugins = escape(json.dumps([v(name) for name in deck.scripts]))
+    ja_css = f'<link rel="stylesheet" href="{v(JA_FONT + "/line-seed-jp.css")}">' if ja_font else ""
     index = f'''<!doctype html>
 <html lang="{escape(deck.lang)}" data-text-size="{escape(str(theme["text_size"]))}" style="{escape(css_variables(theme))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><link rel="icon" href="data:,">
-<title>{escape(deck.title)}</title><link rel="stylesheet" href="{v('fonts/pretendard/pretendard.css')}"><link rel="stylesheet" href="{v('fonts/line-seed-jp/line-seed-jp.css')}"><link rel="stylesheet" href="{v('fonts/dejavu/dejavu.css')}"><link rel="stylesheet" href="{v('vendor/katex/katex.min.css')}"><link rel="stylesheet" href="{v('theme.css')}">{styles}<script type="importmap">{importmap}</script></head>
+<title>{escape(deck.title)}</title><link rel="stylesheet" href="{v('fonts/pretendard/pretendard.css')}">{ja_css}<link rel="stylesheet" href="{v('fonts/dejavu/dejavu.css')}"><link rel="stylesheet" href="{v('vendor/katex/katex.min.css')}"><link rel="stylesheet" href="{v('theme.css')}">{styles}<script type="importmap">{importmap}</script></head>
 <body data-plugins="{plugins}" data-laser-label="{ui['laser']}" data-related-label="{ui['related']}" data-return-label="{ui['return']}"><main class="viewport" id="presentation" tabindex="0" aria-label="{ui['presentation']}">
 <div class="stage-shell"><div class="stage" id="stage"><nav class="sections miniframes" aria-label="{ui['sections']}">{miniframes(slides)}</nav>
 <div id="slides" aria-live="off">{frames}</div><aside class="chooser" id="chooser" hidden aria-label="{ui['chooser']}"><button class="overlay-close" aria-label="{ui['close_label']}">{ui['close']}</button><ol></ol></aside>
