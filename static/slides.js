@@ -6,6 +6,10 @@ document.querySelectorAll(".equation [data-tex]").forEach(el=>typeset(el,true));
 const slides=[...document.querySelectorAll(".slide")], stage=document.querySelector("#stage"), root=document.querySelector("#presentation");
 let index=0, step=0, booted=false;
 const snapshots=new Map(), exportMode=new URLSearchParams(location.search).has("export");
+// Stage fitting (see fitStage): CSS zoom on WebKit for slides with a canvas, video or iframe.
+const fitMode=new URLSearchParams(location.search).get("stage"),ua=navigator.userAgent;
+let zoomOk=fitMode?fitMode==="zoom":!exportMode&&/AppleWebKit/.test(ua)&&!/Chrome\/|Chromium\/|Edg\//.test(ua)&&CSS.supports("zoom","1.5");
+const LAYERED="canvas,video,iframe,embed,object";
 const hasLaser=slides.some(s=>s.dataset.laser), hasRelated=slides.some(s=>s.dataset.related);
 const laser=hasLaser?createLaser({stage,exportMode}):null;
 let relatedNav=null, returnTarget=null;
@@ -14,7 +18,7 @@ if(exportMode)document.documentElement.classList.add("is-export");
 // A plugin that fails to load is reported and skipped; the deck itself keeps working.
 const plugins=(await Promise.allSettled(JSON.parse(document.body.dataset.plugins||"[]").map(src=>import(src)))).flatMap(r=>{if(r.status==="fulfilled")return[r.value.default||r.value];console.error("plugin failed to load:",r.reason?.message||r.reason);return[]});
 function closeTableOverlays(slide){slide?.querySelectorAll("details[open]").forEach(d=>{if(d.querySelector(".table-scroll"))d.open=false;});}
-function show(next,{hash=true,entry="jump"}={}){laser?.stop();next=Math.max(0,Math.min(slides.length-1,next));if(next!==index)pointer.clear();const changed=next!==index||!booted,from=booted&&next!==index?slides[index]:null,direction=next<index?-1:1;booted=true;if(from)plugins.forEach(p=>{try{p.onLeave?.(from,{to:slides[next],direction})}catch(error){console.error(error)}});if(next!==index){closeTableOverlays(slides[index]);finishSteps()}index=next;slides.forEach((s,i)=>{const active=i===index;s.hidden=!active;s.inert=!active;s.classList.toggle("is-active",active)});const active=slides[index];if(hash&&location.hash!=="#"+active.id)history.replaceState(null,"","#"+active.id);sectionTabs.forEach(t=>t.setAttribute("aria-current",String(t.textContent===active.dataset.section)));frameDots.forEach(d=>d.setAttribute("aria-current",String(d.dataset.goto===active.dataset.slideId)));sectionBoxes.forEach(box=>{const dots=[...box.querySelectorAll(".mf-dot")],idx=dots.map(d=>+d.dataset.index),k=idx.indexOf(index);box.dataset.state=k>=0?"current":idx[idx.length-1]<index?"done":"todo";box.style.setProperty("--fill",k>=0?(k+1)/idx.length:box.dataset.state==="done"?1:0)});stage.classList.toggle("is-plain",active.dataset.plain==="true");plugins.forEach(p=>{try{p.onShow?.(active,{from,direction})}catch(error){console.error(error)}});if(changed)enterSteps(entry);updateNavState();updateRelated(active)}
+function show(next,{hash=true,entry="jump"}={}){laser?.stop();next=Math.max(0,Math.min(slides.length-1,next));if(next!==index)pointer.clear();const changed=next!==index||!booted,from=booted&&next!==index?slides[index]:null,direction=next<index?-1:1;booted=true;if(from)plugins.forEach(p=>{try{p.onLeave?.(from,{to:slides[next],direction})}catch(error){console.error(error)}});if(next!==index){closeTableOverlays(slides[index]);finishSteps()}index=next;slides.forEach((s,i)=>{const active=i===index;s.hidden=!active;s.inert=!active;s.classList.toggle("is-active",active)});const active=slides[index];if(hash&&location.hash!=="#"+active.id)history.replaceState(null,"","#"+active.id);sectionTabs.forEach(t=>t.setAttribute("aria-current",String(t.textContent===active.dataset.section)));frameDots.forEach(d=>d.setAttribute("aria-current",String(d.dataset.goto===active.dataset.slideId)));sectionBoxes.forEach(box=>{const dots=[...box.querySelectorAll(".mf-dot")],idx=dots.map(d=>+d.dataset.index),k=idx.indexOf(index);box.dataset.state=k>=0?"current":idx[idx.length-1]<index?"done":"todo";box.style.setProperty("--fill",k>=0?(k+1)/idx.length:box.dataset.state==="done"?1:0)});stage.classList.toggle("is-plain",active.dataset.plain==="true");plugins.forEach(p=>{try{p.onShow?.(active,{from,direction})}catch(error){console.error(error)}});fitStage();if(changed)enterSteps(entry);updateNavState();updateRelated(active)}
 // Steps: snapshots.get(id)[k] is the slide state before step k, so ← restores it exactly instead of replaying
 // earlier steps. Entry 0 is taken the first time the slide is entered, before any step or manual change, so a slide
 // entered forward or by a jump always starts from its first-visit state; entered backward it shows its final step.
@@ -53,7 +57,14 @@ if(!exportMode&&(hasLaser||hasRelated)){
     label.append(input,document.body.dataset.laserLabel);controls.insertBefore(label,document.querySelector("#previous"));
   }
 }
-function fitStage(){const shell=document.querySelector(".stage-shell"),scale=Math.min(shell.clientWidth/1600,shell.clientHeight/900);stage.style.transform="scale("+scale+")";stage.style.setProperty("--stage-scale",scale)}
+// Fitting the 1600 x 900 frame to the window. Safari (and every iOS browser) draws a GPU layer at its unscaled size and then
+// stretches the bitmap. A slide with a canvas (3D, WebGL), video or iframe puts the whole frame on such a layer, so with
+// transform: scale() its text and figures turn soft. On those slides WebKit fits the frame with CSS zoom instead, which lays
+// it out and draws it at the final size. Zoom can move a line break by rounding font metrics, so other slides keep the
+// transform, whose layout is the same at every window size (as in `check` and the PDF). getBoundingClientRect is in window
+// pixels in both modes; a browser that reports otherwise falls back to transform. ?stage=zoom|transform forces one mode.
+function fitStage(){const shell=document.querySelector(".stage-shell"),scale=Math.min(shell.clientWidth/1600,shell.clientHeight/900),zoom=zoomOk&&(fitMode==="zoom"||!!slides[index]?.querySelector(LAYERED));if(zoom){stage.style.transform="none";stage.style.zoom=scale;if(Math.abs(stage.getBoundingClientRect().width-1600*scale)>2){zoomOk=false;return fitStage()}}else{stage.style.zoom="";stage.style.transform="scale("+scale+")"}stage.dataset.fit=zoom?"zoom":"transform";stage.style.setProperty("--stage-scale",scale)}
+if(zoomOk&&fitMode!=="zoom")new MutationObserver(()=>{if((stage.dataset.fit==="zoom")!==!!slides[index]?.querySelector(LAYERED))fitStage()}).observe(stage,{childList:true,subtree:true});
 // Presentation clickers (and Kinesis on a neural band) send PageDown/PageUp. These always step, wherever focus is,
 // so a slider or button the presenter clicked cannot swallow them. Other keys stay with a focused control.
 const clickerKeys={PageDown:1,PageUp:-1};
