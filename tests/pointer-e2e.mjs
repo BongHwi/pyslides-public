@@ -147,6 +147,10 @@ try {
     const on = await ink();
     assert.equal(on.hidden, false); assert.ok(on.red > 200, JSON.stringify(on));
     assert.equal((await state()).slide, "a", "a drag is not a click");
+    const box = await page.locator(".slide.is-active h1, .slide.is-active h2, .slide.is-active .title").first().boundingBox();
+    await drag([[box.x + 5, box.y + box.height / 2], [box.x + box.width - 5, box.y + box.height / 2]]);
+    const selected = await page.evaluate(() => String(document.getSelection()));
+    assert.equal(selected, "", "dragging over text draws instead of selecting it");
     return { off, on };
   });
 

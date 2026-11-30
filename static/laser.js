@@ -194,6 +194,9 @@ export function createPointer({ container = document.body, stage = null, button 
   function down(event) {
     move(event);
     if (!isOn() || event.button !== 0 || event.target.closest?.(NO_DRAW)) return;
+    // Keep the drag for the pen: no text selection, no image or link drag, no focus change.
+    event.preventDefault();
+    document.getSelection()?.removeAllRanges();
     start = { x: event.clientX, y: event.clientY };
     stroke = null;
   }
@@ -222,6 +225,8 @@ export function createPointer({ container = document.body, stage = null, button 
     document.addEventListener("pointercancel", up, true);
     // A drag that drew a line must not also click whatever is under its end.
     document.addEventListener("click", event => { if (swallowClick) { swallowClick = false; event.stopPropagation(); event.preventDefault(); } }, true);
+    document.addEventListener("dragstart", event => { if (isOn()) event.preventDefault(); }, true);
+    document.addEventListener("selectstart", event => { if (isOn() && !event.target.closest?.("input,textarea,[contenteditable=true]")) event.preventDefault(); }, true);
     document.documentElement.addEventListener("pointerleave", () => { inside = false; render(); });
     window.addEventListener("resize", paint);
     if (stage) new ResizeObserver(paint).observe(stage);
