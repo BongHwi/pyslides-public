@@ -25,8 +25,13 @@ fs.writeFileSync(path.join(folder, "deck.py"), `from pyslides import *
 SLIDES = (
     Slide("a", "S", "A", "", (text("one"),)),
     Slide("b", "S", "B", "", (text("two"),)),
+    Slide("c", "S", "C", "", (component("toy", "Toy"),)),
 )
-DECK = Deck(slides=SLIDES, title="t", lang="ko")
+COMPONENTS = {"toy": Component('<button id="toyButton" onclick="window.hits.click++">press</button>'
+    '<canvas id="toyCanvas" width="300" height="150" style="display:block;width:300px;height:150px;background:#ddd" '
+    'onpointerdown="window.hits.down++" onpointermove="window.hits.move++" onwheel="window.hits.wheel++"></canvas>'
+    '<script>window.hits={click:0,down:0,move:0,wheel:0}</script>')}
+DECK = Deck(slides=SLIDES, title="t", lang="ko", components=COMPONENTS)
 `);
 let server;
 const serve = () => new Promise((resolve, reject) => {
@@ -189,6 +194,33 @@ try {
     await page.click("#previous");
     await page.keyboard.press("l");
     return s;
+  });
+
+  await check("slide-controls-and-3d-views-get-no-input-while-the-pointer-is-on", async () => {
+    await page.evaluate(() => window.PySlides.goTo("c"));
+    await page.focus("#presentation");
+    await page.evaluate(() => { window.hits = { click: 0, down: 0, move: 0, wheel: 0 }; });
+    const canvas = await page.locator("#toyCanvas").boundingBox();
+    const cx = canvas.x + canvas.width / 2, cy = canvas.y + canvas.height / 2;
+    await page.click("#toyButton");
+    await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 40, cy, { steps: 4 }); await page.mouse.up();
+    await page.mouse.wheel(0, 100);
+    const off = await page.evaluate(() => ({ ...window.hits }));
+    assert.ok(off.click === 1 && off.down === 1 && off.move > 0 && off.wheel === 1, JSON.stringify(off));
+    await page.keyboard.press("l");
+    await page.evaluate(() => { window.hits = { click: 0, down: 0, move: 0, wheel: 0 }; });
+    await page.click("#toyButton");
+    await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 40, cy, { steps: 4 }); await page.mouse.up();
+    await page.mouse.wheel(0, 100);
+    const on = await page.evaluate(() => ({ ...window.hits }));
+    assert.deepEqual(on, { click: 0, down: 0, move: 0, wheel: 0 });
+    assert.ok((await ink()).red > 0, "the drag over the 3D view drew a line");
+    await page.click("#previous");
+    const s = await state();
+    assert.equal(s.slide, "b", "the toolbar still works"); assert.equal(s.on, true);
+    await page.keyboard.press("l");
+    await page.evaluate(() => window.PySlides.goTo("a"));
+    return { off, on };
   });
 
   await check("export-mode-has-no-pointer-or-button", async () => {
