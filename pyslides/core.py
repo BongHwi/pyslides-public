@@ -370,9 +370,9 @@ def validate_slides(slides: Iterable[Slide], components: Mapping[str, Component]
             if target in related_ids:
                 raise ValueError(f"Duplicate related slide on {slide.id}: {target}")
             related_ids.add(target)
-        for field in text_fields(slide):
-            if unbalanced_math(field):
-                raise ValueError(f"Unbalanced $ on {slide.id} (write \\$ for a literal dollar): {field}")
+        for value in text_fields(slide):
+            if unbalanced_math(value):
+                raise ValueError(f"Unbalanced $ on {slide.id} (write \\$ for a literal dollar): {value}")
         for block in slide.blocks:
             if block.kind in {"text", "equation", "image"} and not block.content.strip():
                 raise ValueError(f"Empty {block.kind} in {slide.id}")

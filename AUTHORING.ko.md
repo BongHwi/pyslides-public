@@ -295,7 +295,7 @@ my-profile/
   - 프로필의 `assets/` 파일이 엔진 파일을 덮어쓰려 한다.
   - 발표의 `assets/` 파일이 프로필의 파일을 덮어쓰려 한다.
   - 프로필 `assets` 폴더나 그 안의 파일이 symlink다.
-- 글꼴을 바꾸려면 `profile.json`에 `f_body`와 `font_body`를 쓰고, `assets/profile.css`에 `@font-face`를 선언한다. 글꼴 파일은 직접 구한 것을 프로필 `assets/`에 둔다. 일본어 본문은 엔진의 `:lang(ja)` 규칙이 LINE Seed JP와 Pretendard를 이름으로 지정하고 `--f-body`를 무시하므로, `profile.css`에서 `:lang(ja){font-family: ...}`를 덮어쓴다.
+- 글꼴을 바꾸려면 `profile.json`에 `f_body`와 `font_body`를 쓰고, `assets/profile.css`에 `@font-face`를 선언한다. 글꼴 파일은 직접 구한 것을 프로필 `assets/`에 둔다. 일본어 본문은 엔진의 `:lang(ja)` 규칙이 LINE Seed JP와 Pretendard를 이름으로 지정하고 `--f-body`를 무시하므로, `profile.css`에서 `:lang(ja){font-family: ...}`를 덮어쓴다. LINE Seed JP(7.6 MB)는 `Deck.lang`이 일본어이거나, 슬라이드, 컴포넌트 HTML, 발표·프로필의 텍스트 에셋(`.js`, `.css`, `.svg`, `.html`, `.json`)에 일본어 글자나 `lang="ja"` 표시가 있을 때만 빌드에 들어간다.
 
 ## 명령
 
@@ -314,10 +314,10 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: 아래 [PDF 내보내기](#pdf-내보내기)를 본다.
 - `--profile`: [프로필](#프로필)을 본다. 기본값은 환경 변수 `PYSLIDES_PROFILE`이다.
 - `--host`: `serve`가 듣는 주소다. 기본값 `127.0.0.1`은 이 컴퓨터에서만 열린다. `--host 0.0.0.0`이면 같은 네트워크의 휴대폰에서 `http://<이 컴퓨터>:<port>/`로 열 수 있다. Tailscale로 공유하려면 기본값을 두고 `tailscale serve --bg --https=<빈 포트> http://127.0.0.1:<port>`를 쓴다. 먼저 `tailscale serve status`로 다른 것을 서빙하는 매핑을 덮어쓰지 않는지 확인한다. 덱은 절대 경로를 쓰므로 루트 경로에 연결한다([알려진 한계](#알려진-한계) 참고).
-- 감시(`serve`에서 기본으로 켜짐): `serve`는 매초 발표의 `*.py`와 `assets/`, 프로필의 `profile.json`과 `assets/`, 엔진의 `static/`과 `pyslides/*.py`를 확인한다.
+- 감시(`serve`에서 기본으로 켜짐): `serve`는 매초 발표 폴더 바로 아래의 모든 파일(`deck.py`, 보조 모듈, 읽어 들이는 데이터 파일), 하위 폴더 두 단계까지의 `*.py`(보조 패키지), `assets/`, 프로필의 `profile.json`과 `assets/`, 엔진의 `static/`과 `pyslides/*.py`를 확인한다.
   - 발표, 프로필, `static/`이 바뀌면 새 폴더에 다시 빌드한 뒤 바꿔 끼운다. 열린 페이지는 2초쯤 안에 새로고침되고 보던 장에 머문다(단계 위치는 처음으로 돌아간다). 빌드가 실패하면(`deck.py` 오타 등) 오류를 출력하고 마지막으로 성공한 빌드를 계속 보여 준다.
   - `pyslides/*.py`가 바뀌면(예: `git pull`, `git submodule update` 뒤) `serve`가 같은 인자로 같은 포트에서 다시 뜬다. 그래서 `tailscale serve` 매핑이 그대로 동작한다. 새 엔진이 import되지 않으면 이유를 출력하고 옛 엔진으로 계속 돈다.
-  - 발표의 다른 폴더(`build/`, `export/`, `src/`, `work/`)는 보지 않는다. 발표가 실행 중에 다른 곳에서 읽는 파일도 보지 않는다.
+  - `build/`와 `export/`는 보지 않고, 다른 하위 폴더(`src/`, `work/`)에서는 `*.py`만 본다. 발표가 실행 중에 다른 곳에서 읽는 파일도 보지 않는다. 시스템이나 편집기가 남기는 파일(`.DS_Store`, 스왑·백업 파일)은 다시 빌드를 일으키지 않고 빌드에 복사되지도 않는다.
   - `--no-watch`로 모두 끈다.
 - 캐시: `serve`는 모든 파일에 `Cache-Control: no-cache`와 파일 내용으로 만든 ETag를 붙인다. 그래서 브라우저는 매번 물어보고, 내용이 다르면 날짜와 상관없이 새 파일을 받는다. 페이지는 엔진과 발표의 파일을 `/이름?v=<해시>`로 불러오고, import map이 서로 그냥 경로(`/controls.js`, `./lab.js`)로 import하는 JavaScript 모듈에도 같은 버전 주소를 준다. 이 기능 전의 서버에서 연 페이지는 옛 파일을 들고 있을 수 있으니 Cmd+Shift+R(Ctrl+Shift+R)로 한 번 새로고침한다.
 - `build`와 감시 중인 `serve`는 빌드를 새 `.build-*` 폴더에 만든 뒤 바꿔 끼우므로, 같은 발표에 동시에 돌아도 된다.

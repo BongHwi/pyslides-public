@@ -131,11 +131,13 @@ try {
     return s;
   });
 
-  const ink = () => page.evaluate(() => {
+  // Lines are painted on the next animation frame, so wait for one before reading pixels.
+  const nextFrame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const ink = () => nextFrame().then(() => page.evaluate(() => {
     const c = document.querySelector(".pyslides-ink"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 3] > 200) red += 1;
     return { hidden: c.hidden, red };
-  });
+  }));
   const drag = async (points) => {
     await page.mouse.move(...points[0]); await page.mouse.down();
     for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 4 });
@@ -169,6 +171,39 @@ try {
     const cleared = await ink();
     assert.equal(cleared.hidden, true); assert.equal(cleared.red, 0);
     return { resized, cleared };
+  });
+
+  await check("a-long-stroke-repaints-once-per-frame-not-once-per-move", async () => {
+    await page.keyboard.press("l");
+    await page.evaluate(() => {
+      const p = CanvasRenderingContext2D.prototype, c = p.clearRect;
+      window.__clears = 0; window.__restoreClear = () => { p.clearRect = c; };
+      p.clearRect = function () { window.__clears += 1; return c.apply(this, arguments); };
+    });
+    const moves = 120;
+    await page.mouse.move(200, 300); await page.mouse.down();
+    // A fast mouse or pen sends several moves per frame: send them all in one task.
+    await page.evaluate(n => {
+      for (let i = 1; i <= n; i += 1) {
+        const at = { clientX: 200 + i * 6, clientY: 300 + 40 * Math.sin(i / 8), pointerType: "mouse", buttons: 1, bubbles: true };
+        document.dispatchEvent(new PointerEvent("pointermove", { ...at, coalescedEvents: [new PointerEvent("pointermove", at)] }));
+      }
+    }, moves);
+    await page.mouse.up();
+    const drawn = await ink();
+    const clears = await page.evaluate(() => { window.__restoreClear(); return window.__clears; });
+    assert.ok(drawn.red > 500, JSON.stringify(drawn));
+    assert.ok(clears < moves / 4, `${clears} canvas clears for ${moves} moves`);
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const resized = await ink();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const restored = await ink();
+    // Redrawn at the new size, and back to the same picture at the old size.
+    assert.ok(resized.red > 300 && resized.red < drawn.red, JSON.stringify({ drawn, resized }));
+    assert.ok(Math.abs(restored.red - drawn.red) <= drawn.red * 0.02, JSON.stringify({ drawn, restored }));
+    await page.keyboard.press("l");
+    assert.equal((await ink()).red, 0);
+    return { moves, clears, drawn, resized, restored };
   });
 
   await check("moving-to-another-slide-or-escape-clears-the-lines", async () => {

@@ -113,8 +113,10 @@ SLIDES = (
     const context = await browser.newContext({ ...devices["iPhone 14"] });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "networkidle" });
-    await page.waitForFunction(() => window.PySlides);
-    const at = () => page.evaluate(() => PySlides.getSnapshot().slideId);
+    // Each call waits for the runtime first: under a loaded machine (tests run in parallel) the page's module can
+    // still be loading, or a live reload can have replaced the document, when the check asks.
+    const runtime = async fn => { await page.waitForFunction(() => window.PySlides); return page.evaluate(fn); };
+    const at = () => runtime(() => window.PySlides.getSnapshot().slideId);
     const cdp = await context.newCDPSession(page);
     const swipe = async (x0, x1, y) => {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
@@ -132,7 +134,7 @@ SLIDES = (
     await page.touchscreen.tap(width / 2, y); await page.waitForTimeout(150); trail.push(await at());   // middle tap: stays
     assert.deepEqual(trail, ["a", "b", "a", "b", "a", "a"]);
     // A swipe that starts on a control stays with the control.
-    await page.evaluate(() => PySlides.goTo("b"));
+    await runtime(() => window.PySlides.goTo("b"));
     const box = await page.locator("#go").boundingBox();
     await swipe(box.x + box.width / 2, box.x + box.width / 2 - 120, box.y + box.height / 2);
     assert.equal(await at(), "b", "swipe on a button does not navigate");

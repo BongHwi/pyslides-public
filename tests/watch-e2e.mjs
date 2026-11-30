@@ -1,6 +1,7 @@
 // E2E for serve's watch: a change to deck.py rebuilds and the open page reloads on the same slide, a deck.py that does
 // not build leaves the last good build served, an engine Python change restarts serve on the same port (an engine that
-// does not import does not), and --no-watch turns all of it off.
+// does not import does not), files the OS or an editor leaves in assets/ (.DS_Store, vim swap files) neither rebuild nor
+// reach the build, and --no-watch turns all of it off.
 // Artifact: artifacts/watch-results.json
 import fs from "node:fs";
 import os from "node:os";
@@ -66,6 +67,40 @@ try {
     await page.waitForFunction(() => document.querySelector("#b h1, #b .frametitle, #b")?.textContent.includes("Beta two"), null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.PySlides.getSnapshot().slideId), "b");
     await page.close();
+    return "ok";
+  });
+
+  await check("os-and-editor-junk-in-assets-is-ignored", async () => {
+    const rebuilds = () => (log().match(/Rebuilt/g) || []).length, before = rebuilds();
+    fs.writeFileSync(path.join(folder, "assets", ".DS_Store"), "junk");
+    fs.writeFileSync(path.join(folder, "assets", ".notes.md.swp"), "junk");
+    await sleep(3000);
+    assert.equal(rebuilds(), before, "a .DS_Store or swap file must not rebuild");
+    fs.writeFileSync(path.join(folder, "assets", "real.txt"), "real");
+    await until("rebuild after a real asset", () => rebuilds() > before);
+    const built = fs.readdirSync(path.join(folder, "build"));
+    assert.ok(built.includes("real.txt"));
+    assert.ok(!built.includes(".DS_Store") && !built.includes(".notes.md.swp"), built.join(" "));
+    return { rebuildsForJunk: 0, built: built.length };
+  });
+
+  await check("data-files-and-helper-packages-of-the-deck-rebuild-too", async () => {
+    const rebuilds = () => (log().match(/Rebuilt/g) || []).length;
+    let before = rebuilds();
+    fs.writeFileSync(path.join(folder, "numbers.json"), "[1]");
+    await until("rebuild after a data file next to deck.py", () => rebuilds() > before);
+    before = rebuilds();
+    fs.mkdirSync(path.join(folder, "helpers", "plots"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "helpers", "plots", "curves.py"), "X = 1\n");
+    await until("rebuild after a module in a helper package", () => rebuilds() > before);
+    await sleep(1500);
+    before = rebuilds();
+    // Not sources: export/ (PDFs, check shots) and files that are not Python below the deck's folder.
+    fs.mkdirSync(path.join(folder, "export"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "export", "old.py"), "X = 1\n");
+    fs.writeFileSync(path.join(folder, "helpers", "figure.pdf"), "x");
+    await sleep(3000);
+    assert.equal(rebuilds(), before, "export/ and non-Python files in subfolders must not rebuild");
     return "ok";
   });
 

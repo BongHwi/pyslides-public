@@ -43,13 +43,11 @@ THEME = {
 }
 
 
-def css_variables(THEME: dict = THEME) -> str:
-    return f'''--paper:{THEME["paper"]};--ink:{THEME["ink"]};--structure:{THEME["structure"]};
---secondary:{THEME["secondary"]};--alert:{THEME["alert"]};--teal:{THEME["teal"]};
---proton:{THEME["proton"]};--neutron:{THEME["neutron"]};--mix:{THEME["mix"]};
---ink-soft:{THEME["ink_soft"]};--rule:{THEME["rule"]};--surface:{THEME["surface"]};
---surface-2:{THEME["surface_2"]};--s4:{THEME["s4"]};--s5:{THEME["s5"]};--s6:{THEME["s6"]};
---muted:{THEME["muted"]};--ink-2:{THEME["ink_2"]};--line:{THEME["line"]};--line-2:{THEME["line_2"]};
---accent:{THEME["accent"]};--shadow:{THEME["shadow"]};--f-body:{THEME["f_body"]};--f-mono:{THEME["f_mono"]};
---font-body:{THEME["font_body"]};--font-mono:{THEME["font_mono"]};--ink-muted:{THEME["ink_muted"]};
---deck-w:{THEME["canvas_width"]};--deck-h:{THEME["canvas_height"]};'''
+# Theme keys that are not CSS: text and logos for the title slide, and the text size (a data attribute).
+NOT_CSS = {"author", "institute", "short_institute", "title_logos", "short_title", "date", "text_size"}
+CSS_NAMES = {"canvas_width": "deck-w", "canvas_height": "deck-h"}
+
+
+def css_variables(theme: dict = THEME) -> str:
+    """The theme as CSS custom properties for the page's root element: --ink-soft for ink_soft, and so on."""
+    return "".join(f"--{CSS_NAMES.get(key, key.replace('_', '-'))}:{theme[key]};" for key in THEME if key not in NOT_CSS)

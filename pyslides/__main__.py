@@ -4,7 +4,9 @@ A deck is decks/<name>/ in this repository, or any folder path that holds a deck
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
+import io
 import os
 import json
 import re
@@ -17,25 +19,43 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .build import DECKS, REPO, build_site, deck_dir, load_deck, resolve_profile
+from .build import DECKS, REPO, build_site, deck_dir, is_junk, load_deck, resolve_profile
 
 TEMPLATE = REPO / "templates" / "new-deck"
 
 
-_ETAGS: dict[tuple[str, int, int], str] = {}
+_ETAGS: dict[str, tuple[int, int, str]] = {}
 
 
 def file_etag(path: Path) -> str:
-    """A strong ETag from the file's content, remembered per (path, mtime, size) so each file is hashed once per version."""
+    """A strong ETag from the file's content. One entry per path, kept with the file's (mtime, size): a file is hashed
+    again only when it changed, and old versions are not kept."""
     st = path.stat()
-    key = (str(path), st.st_mtime_ns, st.st_size)
-    if key not in _ETAGS:
-        digest = hashlib.sha256()
-        with path.open("rb") as source:
-            while chunk := source.read(1 << 20):
-                digest.update(chunk)
-        _ETAGS[key] = f'"{digest.hexdigest()[:20]}"'
-    return _ETAGS[key]
+    known = _ETAGS.get(str(path))
+    if known and known[:2] == (st.st_mtime_ns, st.st_size):
+        return known[2]
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1 << 20):
+            digest.update(chunk)
+    etag = f'"{digest.hexdigest()[:20]}"'
+    _ETAGS[str(path)] = (st.st_mtime_ns, st.st_size, etag)
+    return etag
+
+
+GZIP_TYPES = {".html", ".js", ".mjs", ".css", ".svg", ".json", ".txt", ".map"}
+_GZIPPED: dict[str, tuple[int, int, bytes]] = {}
+
+
+def gzipped(path: Path) -> bytes:
+    """The file compressed, kept per path with its (mtime, size) like the ETag, so each version is compressed once."""
+    st = path.stat()
+    known = _GZIPPED.get(str(path))
+    if known and known[:2] == (st.st_mtime_ns, st.st_size):
+        return known[2]
+    data = gzip.compress(path.read_bytes(), 6, mtime=0)
+    _GZIPPED[str(path)] = (st.st_mtime_ns, st.st_size, data)
+    return data
 
 
 PDF_PATH = "/__pyslides__/deck.pdf"
@@ -48,6 +68,10 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
     root = root.resolve()
 
     class DeckHandler(SimpleHTTPRequestHandler):
+        # Keep-alive: a page load reuses a few connections instead of opening one per file and per version poll.
+        # Every response must then say where it ends: a Content-Length, or none for 304.
+        protocol_version = "HTTP/1.1"
+
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(root), **kwargs)
 
@@ -111,14 +135,30 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             path = Path(self.translate_path(self.path))
             # Revalidation by content, not by date: http.server answers 304 whenever the file is not newer than the
             # browser's copy, so a file put back with an older modification time (a revert, a sync, cp -p) stayed stale.
-            self.etag = file_etag(path) if path.is_file() else None
+            # "/" (or any "dir/") answers the folder's index.html, so it is validated the same way.
+            served = path / "index.html" if path.is_dir() and self.path.split("?")[0].endswith("/") else path
+            self.etag = file_etag(served) if served.is_file() else None
             if self.etag:
-                if self.etag in [t.strip() for t in self.headers.get("If-None-Match", "").split(",")]:
+                # The compressed form of a file carries the same tag with -gz, so either one matches.
+                if self.etag in [t.strip().replace('-gz"', '"') for t in self.headers.get("If-None-Match", "").split(",")]:
                     self.send_response(304)
                     self.end_headers()
                     return None
                 del self.headers["If-Modified-Since"]
             if not match or not any(match.groups()) or not path.is_file():
+                # Text (scripts, styles, the page, SVG) goes out gzipped to a browser that accepts it: about a fifth of
+                # the bytes, which is what a phone on another network waits for. Fonts, images and video are already packed.
+                if served.is_file() and served.suffix.lower() in GZIP_TYPES and served.stat().st_size >= 1024 \
+                        and re.search(r"\bgzip\b", self.headers.get("Accept-Encoding", "")):
+                    data = gzipped(served)
+                    self.etag = self.etag[:-1] + '-gz"'
+                    self.send_response(200)
+                    self.send_header("Content-Type", self.guess_type(str(served)))
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return io.BytesIO(data)
                 return super().send_head()
             size = path.stat().st_size
             first, last = match.groups()
@@ -126,6 +166,7 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             if start >= size or start > end:
                 self.send_response(416)
                 self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return None
             source = path.open("rb")
@@ -138,6 +179,11 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             self.end_headers()
             self.range_left = end - start + 1
             return source
+
+        def list_directory(self, path):
+            # A folder without index.html is not a page of the deck; do not show what is in it.
+            self.send_error(404, "File not found")
+            return None
 
         def copyfile(self, source, outputfile):
             left, self.range_left = getattr(self, "range_left", None), None
@@ -158,6 +204,14 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
                 self.send_header("ETag", self.etag)
                 self.etag = None
             super().end_headers()
+
+        def log_request(self, code="-", size="-"):
+            # Open pages poll VERSION_PATH every couple of seconds and probe PDF_PATH once; logging those would bury
+            # "Rebuilt ..." and real errors under a line per poll per tab.
+            path = self.path.split("?")[0]
+            if (self.command == "GET" and path == VERSION_PATH and code == 200) or (self.command == "HEAD" and path == PDF_PATH):
+                return
+            super().log_request(code, size)
 
         def log_message(self, fmt, *args):
             if not quiet:
@@ -243,9 +297,54 @@ class WebPdf:
             return self.path, 200, ""
 
 
+def scan(folder: Path, suffix: str = "", recursive: bool = True):
+    """(path, mtime_ns, size) of the files in folder whose names end with suffix, skipping OS and editor junk.
+    os.scandir hands over the file type with each name, so only files are stat()ed; symlinked folders are not entered."""
+    try:
+        entries = os.scandir(folder)
+    except OSError:
+        return
+    with entries:
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    if recursive:
+                        yield from scan(Path(entry.path), suffix)
+                    continue
+                if not entry.name.endswith(suffix) or is_junk(entry.name):
+                    continue
+                st = entry.stat()
+            except OSError:
+                continue   # removed between the listing and the stat
+            yield entry.path, st.st_mtime_ns, st.st_size
+
+
+NOT_SOURCE = {"assets", "build", "export", "__pycache__", "node_modules"}
+
+
+def scan_modules(folder: Path, depth: int = 2):
+    """(path, mtime_ns, size) of the *.py files in the deck's subfolders, down to `depth` levels: helper packages that
+    deck.py imports. assets/ is watched whole elsewhere; build/, export/, caches and hidden folders are not sources."""
+    try:
+        entries = os.scandir(folder)
+    except OSError:
+        return
+    with entries:
+        for entry in entries:
+            try:
+                if not entry.is_dir(follow_symlinks=False) or entry.name in NOT_SOURCE or entry.name.startswith("."):
+                    continue
+            except OSError:
+                continue
+            yield from scan(Path(entry.path), ".py", recursive=False)
+            if depth > 1:
+                yield from scan_modules(Path(entry.path), depth - 1)
+
+
 class Watcher:
     """serve's watch on what the served deck is made of. Every second it compares the modification times of
-    - the deck: its *.py files and assets/ (build/, export/ and the deck's source folders are not read by the build),
+    - the deck: every file directly in its folder (deck.py, helper modules, data files that deck.py reads), the *.py
+      files of its subfolders two levels down (helper packages) and assets/; build/ and export/ are not read by the build,
     - the profile: profile.json and assets/,
     - the engine's runtime: static/,
     - the engine's Python: pyslides/*.py.
@@ -263,46 +362,53 @@ class Watcher:
         self.port = 0
 
     def deck_files(self):
-        yield from self.folder.glob("*.py")
-        yield from (p for p in (self.folder / "assets").rglob("*"))
+        """(path, mtime_ns, size) of every watched file. Folders themselves are not stamped: a file added, removed or
+        changed inside one shows up as a file of its own."""
+        yield from scan(self.folder, recursive=False)
+        yield from scan_modules(self.folder)
+        yield from scan(self.folder / "assets")
         profile = resolve_profile(self.profile)
         if profile:
-            yield profile / "profile.json"
-            yield from (profile / "assets").rglob("*")
-        yield from (REPO / "static").rglob("*")
+            yield from scan(profile, "profile.json", recursive=False)
+            yield from scan(profile / "assets")
+        yield from scan(REPO / "static")
 
     @staticmethod
-    def stamp(paths) -> tuple:
-        out = []
-        for path in paths:
-            try:
-                st = path.stat()
-            except OSError:
-                continue
-            out.append((str(path), st.st_mtime_ns, st.st_size))
-        return tuple(sorted(out))
+    def stamp(entries) -> tuple:
+        return tuple(sorted(entries))
 
     def engine_stamp(self) -> tuple:
-        return self.stamp((REPO / "pyslides").glob("*.py"))
+        return self.stamp(scan(REPO / "pyslides", ".py", recursive=False))
 
     def start(self, server) -> None:
         self.port = server.server_address[1]
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self) -> None:
-        deck, engine = self.stamp(self.deck_files()), self.engine_stamp()
+        deck = engine = None
+        reported = None
         while True:
-            time.sleep(1)
-            now_engine = self.engine_stamp()
-            if now_engine != engine:
-                time.sleep(.5)   # a pull or checkout writes several files; let it finish
-                engine = self.engine_stamp()
-                self.restart()
-            now_deck = self.stamp(self.deck_files())
-            if now_deck != deck:
-                time.sleep(.3)
-                deck = self.stamp(self.deck_files())
-                self.rebuild()
+            # An unexpected error (a folder that vanished mid-scan, a full disk) is reported once and watching goes on.
+            try:
+                if deck is None:
+                    deck, engine = self.stamp(self.deck_files()), self.engine_stamp()
+                time.sleep(1)
+                now_engine = self.engine_stamp()
+                if now_engine != engine:
+                    time.sleep(.5)   # a pull or checkout writes several files; let it finish
+                    engine = self.engine_stamp()
+                    self.restart()
+                now_deck = self.stamp(self.deck_files())
+                if now_deck != deck:
+                    time.sleep(.3)
+                    deck = self.stamp(self.deck_files())
+                    self.rebuild()
+                reported = None
+            except Exception as error:
+                if repr(error) != reported:
+                    reported = repr(error)
+                    print(f"Watching failed, still trying: {error!r}", file=sys.stderr, flush=True)
+                time.sleep(1)
 
     def rebuild(self) -> None:
         try:
