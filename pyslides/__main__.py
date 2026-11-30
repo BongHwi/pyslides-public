@@ -159,6 +159,14 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
                 self.etag = None
             super().end_headers()
 
+        def log_request(self, code="-", size="-"):
+            # Open pages poll VERSION_PATH every couple of seconds and probe PDF_PATH once; logging those would bury
+            # "Rebuilt ..." and real errors under a line per poll per tab.
+            path = self.path.split("?")[0]
+            if (self.command == "GET" and path == VERSION_PATH and code == 200) or (self.command == "HEAD" and path == PDF_PATH):
+                return
+            super().log_request(code, size)
+
         def log_message(self, fmt, *args):
             if not quiet:
                 print("http:", fmt % args)
