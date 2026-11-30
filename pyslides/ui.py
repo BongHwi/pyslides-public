@@ -5,6 +5,7 @@ from __future__ import annotations
 # close/close_label the chooser's button, sections/chooser the landmark labels, notes the presenter notes,
 # presentation the label of the whole viewport. pdf/pdf_label is the download button (shown only under `serve`),
 # pdf_busy its text while the PDF is being made, pdf_failed its text when that failed.
+# pointer/pointer_label is the laser pointer toggle (L).
 UI: dict[str, dict[str, str]] = {
     "ko": {
         "previous": "← 이전", "contents": "목차", "fullscreen": "전체 화면", "next": "다음 →",
@@ -15,6 +16,7 @@ UI: dict[str, dict[str, str]] = {
         "presentation": "Interactive slide presentation",
         "laser": "레이저 애니메이션", "related": "관련 슬라이드", "return": "← 돌아가기",
         "pdf": "PDF", "pdf_label": "PDF 다운로드", "pdf_busy": "PDF 만드는 중…", "pdf_failed": "PDF 실패",
+        "pointer": "레이저", "pointer_label": "레이저 포인터",
     },
     "en": {
         "previous": "← Previous", "contents": "Contents", "fullscreen": "Full screen", "next": "Next →",
@@ -25,6 +27,7 @@ UI: dict[str, dict[str, str]] = {
         "presentation": "Interactive slide presentation",
         "laser": "Laser animation", "related": "Related slides", "return": "← Return",
         "pdf": "PDF", "pdf_label": "Download PDF", "pdf_busy": "Making PDF…", "pdf_failed": "PDF failed",
+        "pointer": "Laser", "pointer_label": "Laser pointer",
     },
     "ja": {
         "previous": "← 前へ", "contents": "目次", "fullscreen": "全画面", "next": "次へ →",
@@ -35,6 +38,7 @@ UI: dict[str, dict[str, str]] = {
         "presentation": "インタラクティブなスライド発表",
         "laser": "レーザーアニメーション", "related": "関連スライド", "return": "← 戻る",
         "pdf": "PDF", "pdf_label": "PDFをダウンロード", "pdf_busy": "PDF作成中…", "pdf_failed": "PDF失敗",
+        "pointer": "レーザー", "pointer_label": "レーザーポインター",
     },
 }
 

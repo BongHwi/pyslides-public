@@ -1,0 +1,149 @@
+// E2E for the manual laser pointer: L held shows it only while held, a short tap of L or the toolbar button toggles it,
+// Escape turns it off, the dot follows the mouse with the cursor hidden, clicks still work, and export/PDF captures
+// never show it.
+// Artifact: artifacts/pointer-results.json
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+delete process.env.PYSLIDES_PROFILE;
+const repo = fileURLToPath(new URL("../", import.meta.url));
+const artifacts = path.join(repo, "artifacts");
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "pyslides-pointer-"));
+const report = { startedAt: new Date().toISOString(), checks: [], errors: [] };
+const check = async (id, fn) => {
+  try { report.checks.push({ id, status: "passed", evidence: await fn() }); }
+  catch (error) { report.checks.push({ id, status: "failed", error: String(error.stack || error) }); }
+};
+const folder = path.join(work, "pointer");
+fs.mkdirSync(folder, { recursive: true });
+fs.writeFileSync(path.join(folder, "deck.py"), `from pyslides import *
+SLIDES = (
+    Slide("a", "S", "A", "", (text("one"),)),
+    Slide("b", "S", "B", "", (text("two"),)),
+)
+DECK = Deck(slides=SLIDES, title="t", lang="ko")
+`);
+let server;
+const serve = () => new Promise((resolve, reject) => {
+  server = spawn("python3", ["-m", "pyslides", "serve", folder, "--port", "0", "--no-browser", "--no-pdf"], { cwd: repo });
+  let log = "";
+  server.stdout.on("data", d => { log += d; const m = log.match(/PySlides ready: (\S+)/); if (m) setTimeout(() => resolve(m[1]), 200); });
+  server.stderr.on("data", d => { log += d; });
+  server.on("exit", code => reject(new Error("server exited " + code + log)));
+});
+
+fs.mkdirSync(artifacts, { recursive: true });
+let browser;
+try {
+  const url = await serve();
+  browser = await chromium.launch({ executablePath: process.env.PYSLIDES_BROWSER_EXECUTABLE || undefined, headless: true,
+    args: process.platform === "win32" ? [] : ["--no-sandbox"] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.goto(url);
+  await page.waitForFunction(() => window.PySlides);
+  await page.focus("#presentation");
+  const state = () => page.evaluate(() => {
+    const dot = document.querySelector(".pyslides-pointer"), box = dot.getBoundingClientRect();
+    return { on: document.documentElement.classList.contains("is-laser-pointer"), visible: !dot.hidden,
+      x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2),
+      pressed: document.querySelector("#laserPointer").getAttribute("aria-pressed"),
+      cursor: getComputedStyle(document.querySelector(".stage")).cursor, slide: window.PySlides.getSnapshot().slideId };
+  });
+
+  await check("off-by-default-with-a-labelled-button", async () => {
+    await page.mouse.move(400, 300);
+    const s = await state();
+    assert.equal(s.on, false); assert.equal(s.visible, false); assert.equal(s.pressed, "false");
+    assert.equal(await page.textContent("#laserPointer"), "레이저");
+    return s;
+  });
+
+  await check("holding-l-shows-the-dot-at-the-mouse-only-while-held", async () => {
+    await page.keyboard.down("l");
+    await page.mouse.move(500, 320);
+    const held = await state();
+    assert.equal(held.on, true); assert.equal(held.visible, true); assert.equal(held.cursor, "none");
+    assert.ok(Math.abs(held.x - 500) <= 1 && Math.abs(held.y - 320) <= 1, JSON.stringify(held));
+    await page.waitForTimeout(450);
+    await page.keyboard.up("l");
+    const released = await state();
+    assert.equal(released.on, false); assert.equal(released.visible, false); assert.equal(released.pressed, "false");
+    return { held, released };
+  });
+
+  await check("a-short-tap-of-l-toggles-and-escape-turns-it-off", async () => {
+    await page.keyboard.press("L");
+    await page.mouse.move(600, 340);
+    const on = await state();
+    assert.equal(on.on, true); assert.equal(on.visible, true); assert.equal(on.pressed, "true");
+    await page.keyboard.press("ArrowRight");
+    const moved = await state();
+    assert.equal(moved.slide, "b"); assert.equal(moved.on, true);
+    await page.keyboard.press("l");
+    assert.equal((await state()).on, false);
+    await page.keyboard.press("l");
+    assert.equal((await state()).on, true);
+    await page.keyboard.press("Escape");
+    const off = await state();
+    assert.equal(off.on, false); assert.equal(off.pressed, "false");
+    return { on, moved, off };
+  });
+
+  await check("korean-input-mode-l-key-also-works", async () => {
+    await page.evaluate(() => {
+      const root = document.querySelector("#presentation");
+      root.dispatchEvent(new KeyboardEvent("keydown", { key: "ㅣ", code: "KeyL", bubbles: true }));
+      root.dispatchEvent(new KeyboardEvent("keyup", { key: "ㅣ", code: "KeyL", bubbles: true }));
+    });
+    const s = await state();
+    assert.equal(s.on, true);
+    await page.keyboard.press("Escape");
+    return s;
+  });
+
+  await check("toolbar-button-toggles-and-l-keeps-working-after-clicking-it", async () => {
+    await page.click("#laserPointer");
+    const on = await state();
+    assert.equal(on.on, true); assert.equal(on.pressed, "true");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "presentation");
+    await page.keyboard.press("l");
+    assert.equal((await state()).on, false);
+    return on;
+  });
+
+  await check("clicks-still-reach-the-controls-while-the-pointer-is-on", async () => {
+    await page.keyboard.press("l");
+    await page.click("#previous");
+    const s = await state();
+    assert.equal(s.slide, "a"); assert.equal(s.on, true);
+    await page.keyboard.press("l");
+    return s;
+  });
+
+  await check("export-mode-has-no-pointer-or-button", async () => {
+    const exported = await browser.newPage();
+    await exported.goto(url + "?export");
+    await exported.waitForFunction(() => window.PySlides);
+    await exported.keyboard.down("l");
+    const s = await exported.evaluate(() => ({ dot: !!document.querySelector(".pyslides-pointer"),
+      on: document.documentElement.classList.contains("is-laser-pointer"), button: document.querySelector("#laserPointer").hidden }));
+    await exported.close();
+    assert.deepEqual(s, { dot: false, on: false, button: true });
+    return s;
+  });
+} catch (error) {
+  report.errors.push(String(error.stack || error));
+} finally {
+  await browser?.close();
+  server?.kill("SIGINT");
+  fs.rmSync(work, { recursive: true, force: true });
+  report.status = report.errors.length || report.checks.some(c => c.status !== "passed") ? "failed" : "passed";
+  fs.writeFileSync(path.join(artifacts, "pointer-results.json"), JSON.stringify(report, null, 2) + "\n");
+}
+console.log(JSON.stringify(report, null, 2));
+if (report.status !== "passed") process.exitCode = 1;

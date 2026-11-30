@@ -82,6 +82,7 @@ python3 -m pyslides serve demo
 | 大きな文字 | `Deck.theme={"text_size": "large"}`。会議室のプロジェクターやスマートフォン向け | [Deck](AUTHORING.md#deck) |
 | キャプション・eyebrow なし | 図のタイトルと説明が空なら `Figure:` 行は出ず、eyebrow が空なら隙間も残らない | [Slide](AUTHORING.md#slide) |
 | スクロールする表 | `table(..., height=400)` | [Blocks](AUTHORING.md#blocks) |
+| レーザーポインター | L を押している間はマウス位置に赤い点。L を短く押すか **レーザー** ボタンで出したままにでき、Escape で消える | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | タッチ | スワイプか画面の外側 1/4 のタップで移動。ボタンが指の大きさに近づく | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | クリッカーとダイヤル | PageDown/PageUp でステップを進める。`Slide(..., dial="id")` で range input を回したり動画を前後に送る | [Dial](AUTHORING.md#dial-grab-and-turn) |
 | 3D | `/vendor/three/` の Three.js、`OrbitControls`、`GLTFLoader`(量子化メッシュ)、`BufferGeometryUtils`、`SkeletonUtils` | [Interactive components](AUTHORING.md#interactive-components) |

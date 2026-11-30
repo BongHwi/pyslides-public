@@ -82,6 +82,7 @@ python3 -m pyslides serve demo
 | 큰 글자 | `Deck.theme={"text_size": "large"}`. 회의실 프로젝터나 휴대폰용 | [Deck](AUTHORING.ko.md#deck) |
 | 캡션·eyebrow 없음 | 그림의 제목과 설명이 비면 `Figure:` 줄이 없고, eyebrow가 비면 빈칸도 없다 | [Slide](AUTHORING.ko.md#slide) |
 | 스크롤 표 | `table(..., height=400)` | [블록](AUTHORING.ko.md#블록) |
+| 레이저 포인터 | L을 누르고 있는 동안 마우스 위치에 빨간 점. L을 짧게 누르거나 **레이저** 버튼을 누르면 켜진 채로 있고, Escape로 끈다 | [발표 중 키](AUTHORING.ko.md#발표-중-키) |
 | 터치 | 화면을 밀거나 바깥쪽 1/4을 눌러 넘긴다. 버튼이 손가락 크기에 가깝게 커진다 | [발표 중 키](AUTHORING.ko.md#발표-중-키) |
 | 클리커와 다이얼 | PageDown/PageUp으로 단계를 넘긴다. `Slide(..., dial="id")`로 range input을 돌리거나 영상을 앞뒤로 옮긴다 | [다이얼](AUTHORING.ko.md#다이얼-집고-돌리기) |
 | 3D | `/vendor/three/`의 Three.js, `OrbitControls`, `GLTFLoader`(양자화 메시), `BufferGeometryUtils`, `SkeletonUtils` | [인터랙티브 컴포넌트](AUTHORING.ko.md#인터랙티브-컴포넌트) |
