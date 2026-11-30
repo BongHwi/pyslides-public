@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-すべてのサブコマンドに `--help` があります。`serve` は `--port` と `--no-browser`、`check` と `pdf` は `-o`、`pdf` は `--scale`、`build`、`serve`、`check`、`pdf` は `--profile` を受け付けます。オプションの詳細は執筆ガイドにあります。
+すべてのサブコマンドに `--help` があります。`serve` は `--port`、`--host`、`--no-browser`、`check` と `pdf` は `-o`、`pdf` は `--scale`、`build`、`serve`、`check`、`pdf` は `--profile` を受け付けます。オプションの詳細は執筆ガイドにあります。
 
 ## デモ発表
 
@@ -67,6 +67,30 @@ python3 -m pyslides pdf my-talk --vector                  # selectable text, vec
 ```bash
 python3 -m pyslides serve demo
 ```
+
+## 機能一覧
+
+発表用に独自のコードを書く前に、エンジンがすでに備えている機能か確かめてください。各行から執筆ガイド(英語)の該当節に移れます。
+
+| 機能 | 使い方 | ガイド |
+|---|---|---|
+| クリックステップ | `steps=(step(move(...)), step(choose(...)), step(press(...)), step(click(...)))`。← で一つずつ戻る | [Click steps](AUTHORING.md#click-steps-steps) |
+| レーザーキュー | `Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`。そのステップで赤い点が対象を回る。ツールバーのチェックボックスで切れる | [Laser cues](AUTHORING.md#laser-cues-and-related-slides) |
+| 関連スライド | `Slide(..., related=(("backup-id", "名前"),))`。バックアップへのリンクと、元のステップに戻る **Return** | [Laser cues](AUTHORING.md#laser-cues-and-related-slides) |
+| つながる遷移 | プラグインの `onLeave(slide, {to, direction})` / `onShow(slide, {from, direction})` と `/controls.js` の `rectIn(el)`、`flyFrom(el, rect)`。物体が次のスライドへ続く | [Interactive components](AUTHORING.md#interactive-components) |
+| 図中心のレイアウト | `layout="figure-wide"`。図の列がコントロール列の 1.85 倍 | [Layouts](AUTHORING.md#layouts) |
+| 大きな文字 | `Deck.theme={"text_size": "large"}`。会議室のプロジェクターやスマートフォン向け | [Deck](AUTHORING.md#deck) |
+| キャプション・eyebrow なし | 図のタイトルと説明が空なら `Figure:` 行は出ず、eyebrow が空なら隙間も残らない | [Slide](AUTHORING.md#slide) |
+| スクロールする表 | `table(..., height=400)` | [Blocks](AUTHORING.md#blocks) |
+| タッチ | スワイプか画面の外側 1/4 のタップで移動。ボタンが指の大きさに近づく | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
+| クリッカーとダイヤル | PageDown/PageUp でステップを進める。`Slide(..., dial="id")` で range input を回したり動画を前後に送る | [Dial](AUTHORING.md#dial-grab-and-turn) |
+| 3D | `/vendor/three/` の Three.js、`OrbitControls`、`GLTFLoader`(量子化メッシュ)、`BufferGeometryUtils`、`SkeletonUtils` | [Interactive components](AUTHORING.md#interactive-components) |
+| 共有 | 同じネットワークのスマートフォンには `serve --host 0.0.0.0`、または既定の `127.0.0.1` に `tailscale serve`。`serve` は `Cache-Control: no-cache` を送る | [Commands](AUTHORING.md#commands) |
+| レイアウト検査 | `check` がはみ出し、箱の中で切れた内容、端で切れた図、LaTeX と JavaScript のエラー、見つからないファイルを報告する。意図したスクロールには `data-scroll` | [Layouts](AUTHORING.md#layouts) |
+| プロファイル | `PYSLIDES_PROFILE` か `--profile` で著者、所属、ロゴ、フォント | [Profiles](AUTHORING.md#profiles) |
+| PDF | `pdf`(ステップごとに 1 ページ)、`pdf --vector`(選択できる文字とリンク) | [PDF export](AUTHORING.md#pdf-export) |
+
+`decks/demo` がほとんどを使い、`decks/presenter-demo` がレーザーキューと関連スライドを示します。
 
 ## プロファイル
 
@@ -119,14 +143,14 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` は scaffold、robustness、clicker、vector-pdf、profile の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
+`npm test` は scaffold、robustness、clicker、vector-pdf、profile、presenter、transitions、touch の各スイートを実行します。どのスイートも、シェルに設定された `PYSLIDES_PROFILE` を無視します。Playwright がブラウザを見つけられないときは、`npx playwright install chromium` を実行するか `PYSLIDES_BROWSER_EXECUTABLE` を設定します。`test:demo` は `PYSLIDES_URL` があればそのアドレスをサーバーとして使います。
 
 ## リポジトリの構成
 
 | パス | 内容 |
 |---|---|
 | `pyslides/` | Python エンジン: モデルとレンダリング(`core.py`)、ビルド(`build.py`)、CLI(`__main__.py`)、デフォルトテーマ(`theme.py`) |
-| `static/` | ブラウザランタイム: `slides.js`、`steps.js`、`controls.js`、`theme.css`、フォント、KaTeX と Three.js |
+| `static/` | ブラウザランタイム: `slides.js`、`steps.js`、`controls.js`、`laser.js`、`theme.css`、フォント、KaTeX と Three.js |
 | `tools/capture.mjs` | すべてのスライドとステップを順にキャプチャします。`pdf` と `check` が使います |
 | `templates/new-deck/` | `new` コマンドがコピーするテンプレート |
 | `decks/` | 発表の置き場所。`decks/demo` がデモ発表です |

@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-Every subcommand has `--help`. `serve` takes `--port` and `--no-browser`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
+Every subcommand has `--help`. `serve` takes `--port`, `--host` and `--no-browser`, `check` and `pdf` take `-o`, `pdf` takes `--scale`, and `build`, `serve`, `check` and `pdf` take `--profile`. All options are described in the authoring guide.
 
 ## Demo deck
 
@@ -67,6 +67,30 @@ Every subcommand has `--help`. `serve` takes `--port` and `--no-browser`, `check
 ```bash
 python3 -m pyslides serve demo
 ```
+
+## Features at a glance
+
+Before writing custom code for a deck, check whether the engine already does it. Each row links to the section of the authoring guide with the details.
+
+| Feature | How to use it | Guide |
+|---|---|---|
+| Click steps | `steps=(step(move(...)), step(choose(...)), step(press(...)), step(click(...)))`; ← undoes each step | [Click steps](AUTHORING.md#click-steps-steps) |
+| Laser cues | `Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`: a red dot circles a target when that step is revealed; the toolbar checkbox turns it off | [Laser cues](AUTHORING.md#laser-cues-and-related-slides) |
+| Related slides | `Slide(..., related=(("backup-id", "Label"),))`: a link to a backup slide and a **Return** to the step you came from | [Laser cues](AUTHORING.md#laser-cues-and-related-slides) |
+| Continuous transitions | Plugin `onLeave(slide, {to, direction})` / `onShow(slide, {from, direction})` with `rectIn(el)` and `flyFrom(el, rect)` from `/controls.js`, so an object carries over between slides | [Interactive components](AUTHORING.md#interactive-components) |
+| Picture-first layout | `layout="figure-wide"`: the figure column is 1.85 times the control column | [Layouts](AUTHORING.md#layouts) |
+| Large text | `Deck.theme={"text_size": "large"}` for a meeting-room projector or phones | [Deck](AUTHORING.md#deck) |
+| No caption, no eyebrow | An empty figure title and caption shows no `Figure:` line; an empty eyebrow leaves no gap | [Slide](AUTHORING.md#slide) |
+| Scrolling table | `table(..., height=400)` | [Blocks](AUTHORING.md#blocks) |
+| Touch | Swipe or tap the outer quarter of the screen to move; buttons grow toward finger size | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
+| Clicker and dial | PageDown/PageUp step through a slide; `Slide(..., dial="id")` turns a range input or scrubs a video | [Dial](AUTHORING.md#dial-grab-and-turn) |
+| 3D | Three.js with `OrbitControls`, `GLTFLoader` (quantized meshes), `BufferGeometryUtils`, `SkeletonUtils` under `/vendor/three/` | [Interactive components](AUTHORING.md#interactive-components) |
+| Sharing | `serve --host 0.0.0.0` for a phone on the same network, or `tailscale serve` to the default `127.0.0.1`; `serve` sends `Cache-Control: no-cache` | [Commands](AUTHORING.md#commands) |
+| Layout check | `check` reports overflow, content clipped inside a box, figures cut off at an edge, LaTeX and JavaScript errors and missing files; `data-scroll` marks intended scrolling | [Layouts](AUTHORING.md#layouts) |
+| Profiles | `PYSLIDES_PROFILE` or `--profile` for author, institute, logos and fonts | [Profiles](AUTHORING.md#profiles) |
+| PDF | `pdf` (one page per step), `pdf --vector` (selectable text and links) | [PDF export](AUTHORING.md#pdf-export) |
+
+`decks/demo` uses most of these; `decks/presenter-demo` shows laser cues and related slides.
 
 ## Profiles
 
@@ -119,14 +143,14 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` runs the scaffold, robustness, clicker, vector-pdf and profile suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
+`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions and touch suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
 | `pyslides/` | Python engine: model and rendering (`core.py`), build (`build.py`), CLI (`__main__.py`), default theme (`theme.py`) |
-| `static/` | Browser runtime: `slides.js`, `steps.js`, `controls.js`, `theme.css`, fonts, KaTeX and Three.js |
+| `static/` | Browser runtime: `slides.js`, `steps.js`, `controls.js`, `laser.js`, `theme.css`, fonts, KaTeX and Three.js |
 | `tools/capture.mjs` | Captures every slide and step in turn; used by `pdf` and `check` |
 | `templates/new-deck/` | The template that `new` copies |
 | `decks/` | Decks. `decks/demo` is the demo deck |
