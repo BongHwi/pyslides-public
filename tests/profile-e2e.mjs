@@ -173,7 +173,7 @@ try {
     assert.deepEqual(families, { en: "Example Face", ko: "Example Face", ja: "Example Face" });
     const faces = await page.evaluate(() => [...document.fonts].filter(f => f.family.replace(/"/g, "") === "Example Face").map(f => f.status));
     assert.deepEqual(faces, ["loaded"], "the profile font face must be loaded from its @font-face rule");
-    const sheets = [...html(branded).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
+    const sheets = [...html(branded).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1].split("?")[0]);
     assert.ok(sheets.indexOf("/profile.css") === sheets.indexOf("/theme.css") + 1, "profile.css comes right after theme.css: " + sheets);
     await page.close();
     return { ...facts, families, sheets };
@@ -305,7 +305,7 @@ try {
   });
   await check("PF-env-flag-relative", async () => {
     const deck = copyDir(plain, "envflag");
-    const linked = () => /<link rel="stylesheet" href="\/profile\.css">/.test(html(deck));
+    const linked = () => /<link rel="stylesheet" href="\/profile\.css\?v=[0-9a-f]{10}">/.test(html(deck));
     const seen = {};
     const ok = (args, opts, expectLinked, label) => {
       const out = cli(["build", deck, ...args], opts);

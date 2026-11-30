@@ -85,7 +85,7 @@ Before writing custom code for a deck, check whether the engine already does it.
 | Touch | Swipe or tap the outer quarter of the screen to move; buttons grow toward finger size | [Keys during the talk](AUTHORING.md#keys-during-the-talk) |
 | Clicker and dial | PageDown/PageUp step through a slide; `Slide(..., dial="id")` turns a range input or scrubs a video | [Dial](AUTHORING.md#dial-grab-and-turn) |
 | 3D | Three.js with `OrbitControls`, `GLTFLoader` (quantized meshes), `BufferGeometryUtils`, `SkeletonUtils` under `/vendor/three/` | [Interactive components](AUTHORING.md#interactive-components) |
-| Sharing | `serve --host 0.0.0.0` for a phone on the same network, or `tailscale serve` to the default `127.0.0.1`; `serve` sends `Cache-Control: no-cache` | [Commands](AUTHORING.md#commands) |
+| Sharing | `serve --host 0.0.0.0` for a phone on the same network, or `tailscale serve` to the default `127.0.0.1`; `serve` sends `Cache-Control: no-cache` with a content ETag, and the page names engine and deck files with `?v=<hash>`, so a browser never keeps an old copy | [Commands](AUTHORING.md#commands) |
 | Layout check | `check` reports overflow, content clipped inside a box, figures cut off at an edge, LaTeX and JavaScript errors and missing files; `data-scroll` marks intended scrolling | [Layouts](AUTHORING.md#layouts) |
 | Profiles | `PYSLIDES_PROFILE` or `--profile` for author, institute, logos and fonts | [Profiles](AUTHORING.md#profiles) |
 | PDF | `pdf` (one page per step), `pdf --vector` (selectable text and links) | [PDF export](AUTHORING.md#pdf-export) |
@@ -145,7 +145,7 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch, pdf-download and watch suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
+`npm test` runs the scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch, pdf-download, watch and cache suites. Every suite ignores a `PYSLIDES_PROFILE` set in your shell. If Playwright cannot find a browser, run `npx playwright install chromium` or set `PYSLIDES_BROWSER_EXECUTABLE`. `test:demo` uses `PYSLIDES_URL` as the server address when it is set.
 
 ## Repository layout
 

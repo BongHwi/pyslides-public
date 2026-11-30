@@ -32,7 +32,7 @@ try {
     assert.equal(built.status, 0, built.stderr);
     const html = fs.readFileSync(path.join(deck, "build", "index.html"), "utf8");
     assert.match(html, /<title>Scaffold test<\/title>/);
-    assert.match(html, /data-plugins="\[&quot;\/deck\.js&quot;\]"/);
+    assert.match(html, /data-plugins="\[&quot;\/deck\.js\?v=[0-9a-f]{10}&quot;\]"/);
     return { files: fs.readdirSync(path.join(deck, "build")).length };
   });
 

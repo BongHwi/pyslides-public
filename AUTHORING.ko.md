@@ -315,6 +315,8 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
   - `pyslides/*.py`가 바뀌면(예: `git pull`, `git submodule update` 뒤) `serve`가 같은 인자로 같은 포트에서 다시 뜬다. 그래서 `tailscale serve` 매핑이 그대로 동작한다. 새 엔진이 import되지 않으면 이유를 출력하고 옛 엔진으로 계속 돈다.
   - 발표의 다른 폴더(`build/`, `export/`, `src/`, `work/`)는 보지 않는다. 발표가 실행 중에 다른 곳에서 읽는 파일도 보지 않는다.
   - `--no-watch`로 모두 끈다.
+- 캐시: `serve`는 모든 파일에 `Cache-Control: no-cache`와 파일 내용으로 만든 ETag를 붙인다. 그래서 브라우저는 매번 물어보고, 내용이 다르면 날짜와 상관없이 새 파일을 받는다. 페이지는 엔진과 발표의 파일을 `/이름?v=<해시>`로 불러오고, import map이 서로 그냥 경로(`/controls.js`, `./lab.js`)로 import하는 JavaScript 모듈에도 같은 버전 주소를 준다. 이 기능 전의 서버에서 연 페이지는 옛 파일을 들고 있을 수 있으니 Cmd+Shift+R(Ctrl+Shift+R)로 한 번 새로고침한다.
+- `build`와 감시 중인 `serve`는 빌드를 새 `.build-*` 폴더에 만든 뒤 바꿔 끼우므로, 같은 발표에 동시에 돌아도 된다.
 - `--no-pdf`: `serve`가 PDF 버튼을 보이지 않고 PDF 다운로드에도 답하지 않는다([PDF 내보내기](#pdf-내보내기) 참고).
 - `check`와 `pdf`에는 Node.js 18 이상, `npm ci`, `npx playwright install chromium`이 필요하다. 발표 자체에는 Python 3.11 이상만 있으면 된다.
 

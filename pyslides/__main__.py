@@ -22,6 +22,22 @@ from .build import DECKS, REPO, build_site, deck_dir, load_deck, resolve_profile
 TEMPLATE = REPO / "templates" / "new-deck"
 
 
+_ETAGS: dict[tuple[str, int, int], str] = {}
+
+
+def file_etag(path: Path) -> str:
+    """A strong ETag from the file's content, remembered per (path, mtime, size) so each file is hashed once per version."""
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if key not in _ETAGS:
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(1 << 20):
+                digest.update(chunk)
+        _ETAGS[key] = f'"{digest.hexdigest()[:20]}"'
+    return _ETAGS[key]
+
+
 PDF_PATH = "/__pyslides__/deck.pdf"
 VERSION_PATH = "/__pyslides__/version"
 
@@ -93,6 +109,15 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             self.range_left = None
             match = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
             path = Path(self.translate_path(self.path))
+            # Revalidation by content, not by date: http.server answers 304 whenever the file is not newer than the
+            # browser's copy, so a file put back with an older modification time (a revert, a sync, cp -p) stayed stale.
+            self.etag = file_etag(path) if path.is_file() else None
+            if self.etag:
+                if self.etag in [t.strip() for t in self.headers.get("If-None-Match", "").split(",")]:
+                    self.send_response(304)
+                    self.end_headers()
+                    return None
+                del self.headers["If-Modified-Since"]
             if not match or not any(match.groups()) or not path.is_file():
                 return super().send_head()
             size = path.stat().st_size
@@ -127,8 +152,11 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
 
         def end_headers(self):
             # Revalidate on every load: a browser that cached last edit's deck.js would otherwise run stale code.
-            # Unchanged files still come back as a cheap 304 (If-Modified-Since).
+            # Unchanged files still come back as a cheap 304 (If-None-Match against a hash of the content).
             self.send_header("Cache-Control", "no-cache")
+            if getattr(self, "etag", None):
+                self.send_header("ETag", self.etag)
+                self.etag = None
             super().end_headers()
 
         def log_message(self, fmt, *args):
@@ -277,19 +305,11 @@ class Watcher:
                 self.rebuild()
 
     def rebuild(self) -> None:
-        staging = self.output.with_name(self.output.name + ".next")
-        shutil.rmtree(staging, ignore_errors=True)
         try:
-            build_site(self.folder, profile=self.profile, output=staging)
+            build_site(self.folder, profile=self.profile, output=self.output)
         except (Exception, SystemExit) as error:
-            shutil.rmtree(staging, ignore_errors=True)
             print(f"Rebuild failed, still serving the last good build: {error}", file=sys.stderr, flush=True)
             return
-        old = self.output.with_name(self.output.name + ".old")
-        shutil.rmtree(old, ignore_errors=True)
-        self.output.rename(old)
-        staging.rename(self.output)
-        shutil.rmtree(old, ignore_errors=True)
         self.builds += 1
         self.version = f"{self.started}-{self.builds}"
         print(f"Rebuilt {self.output} after a change; open pages reload.", flush=True)

@@ -323,6 +323,8 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
   - A change in `pyslides/*.py`, for example after `git pull` and `git submodule update`, restarts `serve` with the same arguments on the same port, so a `tailscale serve` mapping keeps working. If the new engine does not import, `serve` prints why and keeps running the old one.
   - The deck's other folders (`build/`, `export/`, `src/`, `work/`) are not watched. Files the deck reads at run time from somewhere else are not watched either.
   - `--no-watch` turns all of this off.
+- Caching: `serve` answers every file with `Cache-Control: no-cache` and an ETag made from the file's content, so a browser always asks and gets a new file whenever its content differs, whatever its date. The page also loads the engine's and the deck's files as `/name?v=<hash>`, and an import map gives JavaScript modules that import each other by plain paths (`/controls.js`, `./lab.js`) the same versioned URLs. A page opened from a server older than this may still hold old files; reload it once with Cmd+Shift+R (Ctrl+Shift+R).
+- `build` and a watching `serve` write each build into a fresh `.build-*` folder and swap it in, so both can run on the same deck at once.
 - `--no-pdf`: `serve` shows no PDF button and answers no PDF download (see [PDF export](#pdf-export)).
 - `check` and `pdf` need Node.js 18 or newer, `npm ci` and `npx playwright install chromium`. Presenting needs only Python 3.11 or newer.
 
