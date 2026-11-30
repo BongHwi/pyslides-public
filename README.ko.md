@@ -58,7 +58,7 @@ python3 -m pyslides pdf my-talk                           # decks/my-talk/export
 python3 -m pyslides pdf my-talk --vector                  # selectable text, vector figures, PDF links (canvas/WebGL stays an image)
 ```
 
-모든 하위 명령에 `--help`가 있다. `serve`는 `--port`와 `--no-browser`, `check`와 `pdf`는 `-o`, `pdf`는 `--scale`, `build`, `serve`, `check`, `pdf`는 `--profile`을 받는다. 옵션 전체는 작성 가이드에 있다.
+모든 하위 명령에 `--help`가 있다. `serve`는 `--port`, `--host`, `--no-browser`, `check`와 `pdf`는 `-o`, `pdf`는 `--scale`, `build`, `serve`, `check`, `pdf`는 `--profile`을 받는다. 옵션 전체는 작성 가이드에 있다.
 
 ## 데모 발표
 
@@ -67,6 +67,30 @@ python3 -m pyslides pdf my-talk --vector                  # selectable text, vec
 ```bash
 python3 -m pyslides serve demo
 ```
+
+## 기능 한눈에 보기
+
+발표에 맞춤 코드를 쓰기 전에, 엔진이 이미 하는 기능인지 먼저 확인한다. 각 줄은 작성 가이드의 해당 절로 이어진다.
+
+| 기능 | 쓰는 법 | 가이드 |
+|---|---|---|
+| 클릭 단계 | `steps=(step(move(...)), step(choose(...)), step(press(...)), step(click(...)))`. ←가 단계를 하나씩 되돌린다 | [클릭 단계](AUTHORING.ko.md#클릭-단계-steps) |
+| 레이저 큐 | `Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`. 그 단계가 나타날 때 빨간 점이 대상을 돈다. 도구 막대의 체크박스로 끈다 | [레이저 큐](AUTHORING.ko.md#레이저-큐와-관련-슬라이드) |
+| 관련 슬라이드 | `Slide(..., related=(("backup-id", "이름"),))`. 백업 장으로 가는 링크와, 출발한 단계로 돌아오는 **Return** | [레이저 큐](AUTHORING.ko.md#레이저-큐와-관련-슬라이드) |
+| 이어지는 전환 | 플러그인의 `onLeave(slide, {to, direction})` / `onShow(slide, {from, direction})`와 `/controls.js`의 `rectIn(el)`, `flyFrom(el, rect)`. 물체가 다음 장으로 이어진다 | [인터랙티브 컴포넌트](AUTHORING.ko.md#인터랙티브-컴포넌트) |
+| 그림 중심 레이아웃 | `layout="figure-wide"`. 그림 칸이 컨트롤 칸의 1.85배 | [레이아웃](AUTHORING.ko.md#레이아웃) |
+| 큰 글자 | `Deck.theme={"text_size": "large"}`. 회의실 프로젝터나 휴대폰용 | [Deck](AUTHORING.ko.md#deck) |
+| 캡션·eyebrow 없음 | 그림의 제목과 설명이 비면 `Figure:` 줄이 없고, eyebrow가 비면 빈칸도 없다 | [Slide](AUTHORING.ko.md#slide) |
+| 스크롤 표 | `table(..., height=400)` | [블록](AUTHORING.ko.md#블록) |
+| 터치 | 화면을 밀거나 바깥쪽 1/4을 눌러 넘긴다. 버튼이 손가락 크기에 가깝게 커진다 | [발표 중 키](AUTHORING.ko.md#발표-중-키) |
+| 클리커와 다이얼 | PageDown/PageUp으로 단계를 넘긴다. `Slide(..., dial="id")`로 range input을 돌리거나 영상을 앞뒤로 옮긴다 | [다이얼](AUTHORING.ko.md#다이얼-집고-돌리기) |
+| 3D | `/vendor/three/`의 Three.js, `OrbitControls`, `GLTFLoader`(양자화 메시), `BufferGeometryUtils`, `SkeletonUtils` | [인터랙티브 컴포넌트](AUTHORING.ko.md#인터랙티브-컴포넌트) |
+| 공유 | 같은 네트워크의 휴대폰은 `serve --host 0.0.0.0`, 아니면 기본 `127.0.0.1`에 `tailscale serve`. `serve`는 `Cache-Control: no-cache`를 보낸다 | [명령](AUTHORING.ko.md#명령) |
+| 레이아웃 검사 | `check`가 넘침, 상자 안에서 잘린 내용, 가장자리에서 잘린 그림, LaTeX와 JavaScript 오류, 없는 파일을 알린다. 의도한 스크롤에는 `data-scroll` | [레이아웃](AUTHORING.ko.md#레이아웃) |
+| 프로필 | `PYSLIDES_PROFILE`이나 `--profile`로 저자, 소속, 로고, 글꼴 | [프로필](AUTHORING.ko.md#프로필) |
+| PDF | `pdf`(단계마다 한 쪽), `pdf --vector`(선택되는 글자와 링크) | [PDF 내보내기](AUTHORING.ko.md#pdf-내보내기) |
+
+`decks/demo`가 대부분을 쓰고, `decks/presenter-demo`가 레이저 큐와 관련 슬라이드를 보여 준다.
 
 ## 프로필
 
@@ -119,14 +143,14 @@ npm test                  # engine end-to-end tests; results in artifacts/*.json
 npm run test:demo         # end-to-end tests of the demo deck; starts its own server
 ```
 
-`npm test`는 scaffold, robustness, clicker, vector-pdf, profile 묶음을 실행한다. 모든 묶음은 셸에 설정된 `PYSLIDES_PROFILE`을 무시한다. Playwright가 브라우저를 찾지 못하면 `npx playwright install chromium`을 실행하거나 `PYSLIDES_BROWSER_EXECUTABLE`을 설정한다. `test:demo`는 `PYSLIDES_URL`이 있으면 그 주소를 서버로 쓴다.
+`npm test`는 scaffold, robustness, clicker, vector-pdf, profile, presenter, transitions, touch 묶음을 실행한다. 모든 묶음은 셸에 설정된 `PYSLIDES_PROFILE`을 무시한다. Playwright가 브라우저를 찾지 못하면 `npx playwright install chromium`을 실행하거나 `PYSLIDES_BROWSER_EXECUTABLE`을 설정한다. `test:demo`는 `PYSLIDES_URL`이 있으면 그 주소를 서버로 쓴다.
 
 ## 저장소 구조
 
 | 경로 | 내용 |
 |---|---|
 | `pyslides/` | Python 엔진: 모델과 렌더링(`core.py`), 빌드(`build.py`), CLI(`__main__.py`), 기본 테마(`theme.py`) |
-| `static/` | 브라우저 런타임: `slides.js`, `steps.js`, `controls.js`, `theme.css`, 글꼴, KaTeX와 Three.js |
+| `static/` | 브라우저 런타임: `slides.js`, `steps.js`, `controls.js`, `laser.js`, `theme.css`, 글꼴, KaTeX와 Three.js |
 | `tools/capture.mjs` | 모든 장과 단계를 차례로 캡처한다. `pdf`와 `check`가 쓴다 |
 | `templates/new-deck/` | `new` 명령이 복사하는 템플릿 |
 | `decks/` | 발표들. `decks/demo`가 데모 발표다 |

@@ -40,6 +40,7 @@ fi
 - Read `AUTHORING.md` completely. It lists every block, layout, theme key, inline markup, component option, plugin hook, step action and known limit.
 - Read `templates/new-deck/deck.py` and `templates/new-deck/assets/deck.js`. They are the smallest complete deck.
 - For 3D, a live calculation, a worker, a dial or many charts, read the matching part of `decks/demo/` (`deck.py` and the files in `assets/`) and copy its patterns.
+- Before writing custom JavaScript for a deck, check the feature table in `README.md` ("Features at a glance"), which links each built-in feature to its AUTHORING section. Built in: click steps; laser cues (`Slide(..., laser=(LaserCue(step, selector, x, y, rx, ry),))`) and links to backup slides with a Return (`related=(("id", "Label"),)`), shown in `decks/presenter-demo`; continuous transitions (`onLeave`/`onShow` with `{from, to, direction}`, `rectIn`, `flyFrom`); `layout="figure-wide"`; `theme={"text_size": "large"}`; `table(..., height=)`; touch swipe and tap; the dial; Three.js with `GLTFLoader`, `BufferGeometryUtils` and `SkeletonUtils`; `serve --host`; and the `check` clipping rules (`data-scroll` opts out). Use the built-in feature instead of re-implementing it in a deck.
 - Run `python3 -m pyslides list` to see the existing decks. When the user names an existing talk, edit that deck instead of making a new one.
 
 ## 3. Plan the talk with the user's material
@@ -67,6 +68,7 @@ Default style. Keep it unless the user asks otherwise.
   - Use them only when the change itself is the point.
   - Give each interactive slide one to three `step(...)` clicks, so that the talk shows the change without manual operation.
   - Step targets should be sliders, checkboxes or selection buttons. If a step presses a one-shot button, such as "add" or "run", the plugin must implement `saveState`/`restoreState` so that ← can undo it.
+  - When a step reveals something the audience must notice, add a `LaserCue` on that step. Put backup material on its own slides and link them with `related=`.
   - Give every element its own id. Slide ids, element ids and the components on different slides must not share an id.
 - Write in the language of the user's request or of the source talk, and set `lang` in `Deck` to `ko`, `en` or `ja` to match. The bundled fonts cover Korean, Japanese and English.
 
@@ -94,6 +96,7 @@ python3 -m pyslides check <name>      # exit 0 required; writes export/check/ind
 
 - Commit or push only when the user asks.
 - A deck lives in `decks/<name>/`, and `build/` and `export/` are ignored by git.
+- When you add or change an engine feature, document it in the same change: `AUTHORING.md` and `AUTHORING.ko.md`, the feature table in each README, and the feature list in section 2 of this skill. The next session finds a feature only through these files.
 - When this skill changes, edit `skill/SKILL.md` in the repository and run `skill/install.sh`.
 
 Report the deck path, the slide and step counts, the `check` result, and the URL or PDF path.

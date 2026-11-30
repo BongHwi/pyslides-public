@@ -197,6 +197,55 @@ Slide(..., steps=(
 - 그 밖의 CSS 셀렉터는 브라우저에서 처음 확인한다. 잘못된 셀렉터는 그 단계만 건너뛰고 콘솔에 오류를 남기며, `check`가 이를 오류로 보고한다.
 - PDF에는 장마다, 단계마다 한 쪽씩 들어간다.
 
+## 레이저 큐와 관련 슬라이드
+
+장마다 원하는 경우에만 두 가지를 켤 수 있다. 하나는 이미 있는 Build에 맞춰 빨간 레이저 점이 대상을 짚는 레이저 큐이고, 다른 하나는 부록이나 백업 같은 관련 슬라이드로 가는 링크다. 둘 다 Build 단계를 늘리지 않는다. `laser`나 `related`가 없는 발표는 평소의 발표 컨트롤 그대로다.
+
+```python
+from pyslides import Component, LaserCue, Slide, click, component, step
+
+PLOT = Component(
+    '<input id="show-points" type="checkbox">'
+    '<input id="show-fit" type="checkbox">'
+    '<span id="data-points">●　●　●　●</span>', frame="block",
+)
+
+Slide(
+    "result", "Results", "The measured points follow the trend", "FIG 1",
+    (component("plot", "Multiplicity trend", "The measured ratios rise with multiplicity."),),
+    # PLOT은 Deck.components에 "plot"이라는 이름으로 등록한다.
+    steps=(
+        step(click("#show-points")),
+        step(click("#show-fit")),
+    ),
+    laser=(LaserCue(
+        step=1, selector="#data-points", x=0.72, y=0.48, rx=0.15, ry=0.12,
+    ),),
+    related=(("method", "Analysis method"),),
+)
+```
+
+`LaserCue(step, selector, x=0.5, y=0.5, rx=0.1, ry=0.1)`는 자기 장의 요소 하나를 짚는다.
+
+- `step`은 그 장의 `steps`에서 1부터 센 번호다. 그 Build가 나타날 때 큐가 실행된다.
+- `selector`는 그 장 안에서 찾는 CSS 셀렉터다.
+- `x`, `y`(중심)와 `rx`, `ry`(도는 반지름)는 보이는 대상 크기에 대한 비율이다. 기본값이면 중심 둘레를 작게 한 바퀴 돈다.
+- 청중이 알아차려야 할 변화가 있는 Build에만 큐를 둔다.
+
+`related`에는 `(slide_id, 이름)` 쌍의 튜플을 준다.
+
+- 링크마다 오른쪽 아래 컨트롤에서 그 장을 연다. 도착한 장도 자기 `related` 링크를 가질 수 있다.
+- **Return** 컨트롤은 출발한 장과 Build로 돌아간다. 중간에 다른 장을 거쳐도 된다.
+- 다른 경로로 출발한 장에 돌아오면 저장된 돌아갈 곳은 지워진다. URL로 장을 바로 열면 돌아갈 곳을 추측해 만들지 않는다.
+
+큐가 하나라도 있으면 오른쪽 아래 컨트롤에 레이저 체크박스가 나타난다.
+
+- 선택은 그 브라우저에 기억된다. 끄면 진행 중인 큐가 멈추고, 다시 켜면 그다음 Build부터 적용된다.
+- 운영체제의 동작 줄이기(reduced motion) 설정을 따른다.
+- 레이저 큐와 발표자용 컨트롤은 check 캡처, 인쇄, 두 가지 PDF 내보내기에서 모두 숨겨진다.
+
+레이저 큐 하나, 중간 Build에서 가는 백업 링크, 출발한 Build로 돌아오기를 보여 주는 실행 예는 [`decks/presenter-demo`](decks/presenter-demo)에 있다.
+
 ### 다이얼 (집고 돌리기)
 
 `Slide(..., dial="id")`로 그 장의 range input 하나나 `<video>` 하나를 다이얼 대상으로 정한다. 동작하는 예는 `decks/demo`에 있다. Kinesis의 "slide scrub" 다이얼은 손목을 한 칸 돌릴 때마다 F17(앞으로)나 F16(뒤로)을 보낸다. 이 두 키를 단축키나 키 재배치 도구(Karabiner 등)에 쓰고 있으면 다이얼이 동작하지 않는다.
