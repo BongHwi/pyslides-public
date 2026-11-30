@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
@@ -48,7 +48,7 @@ try {
   await check("revalidation-is-by-content-not-by-date", async () => {
     const first = await fetch(url + "theme.css");
     const etag = first.headers.get("etag");
-    assert.match(etag, /^"[0-9a-f]{20}"$/);
+    assert.match(etag, /^"[0-9a-f]{20}(-gz)?"$/);
     assert.equal(first.headers.get("cache-control"), "no-cache");
     assert.equal((await fetch(url + "theme.css", { headers: { "If-None-Match": etag } })).status, 304);
     // A date in the future used to mean 304 whatever the content; only the ETag decides now.
@@ -58,11 +58,49 @@ try {
 
   await check("the-folder-url-revalidates-like-its-index-html", async () => {
     const etag = (await fetch(url + "index.html")).headers.get("etag");
-    assert.match(etag, /^"[0-9a-f]{20}"$/);
+    assert.match(etag, /^"[0-9a-f]{20}(-gz)?"$/);
     const root = await fetch(url);
     assert.equal(root.headers.get("etag"), etag);
     assert.equal((await fetch(url, { headers: { "If-None-Match": etag } })).status, 304);
     return etag;
+  });
+
+  await check("text-goes-out-gzipped-and-fonts-do-not", async () => {
+    const plain = await fetch(url + "theme.css", { headers: { "Accept-Encoding": "identity" } });
+    assert.equal(plain.headers.get("content-encoding"), null);
+    const size = Number(plain.headers.get("content-length")), text = await plain.text();
+    const packed = await fetch(url + "theme.css", { headers: { "Accept-Encoding": "gzip" } });
+    assert.equal(packed.headers.get("content-encoding"), "gzip");
+    assert.equal(packed.headers.get("vary"), "Accept-Encoding");
+    const sent = Number(packed.headers.get("content-length"));
+    assert.ok(sent < size / 2, `${sent} of ${size} bytes`);
+    assert.equal(await packed.text(), text);
+    // The two forms have their own tags, and a browser holding either one gets 304.
+    assert.equal(packed.headers.get("etag"), plain.headers.get("etag").replace(/"$/, '-gz"'));
+    for (const tag of [plain.headers.get("etag"), packed.headers.get("etag")])
+      assert.equal((await fetch(url + "theme.css", { headers: { "If-None-Match": tag } })).status, 304);
+    const font = await fetch(url + "fonts/pretendard/Pretendard-Light.woff2", { headers: { "Accept-Encoding": "gzip" } });
+    assert.equal(font.headers.get("content-encoding"), null);
+    return `${size} -> ${sent} bytes`;
+  });
+
+  await check("the-japanese-font-is-built-in-only-for-japanese-text", async () => {
+    const html = await (await fetch(url)).text();
+    assert.doesNotMatch(html, /line-seed-jp/);
+    assert.equal((await fetch(url + "fonts/line-seed-jp/line-seed-jp.css")).status, 404);
+    assert.ok(!fs.existsSync(path.join(folder, "build", "fonts", "line-seed-jp")));
+    const build = (name, lang, body) => {
+      const dir = path.join(work, name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "deck.py"), `from pyslides import *\nDECK = Deck(slides=(Slide("a", "S", "A", "", (text("${body}"),)),), title="t", lang="${lang}")\n`);
+      const run = spawnSync("python3", ["-m", "pyslides", "build", dir], { cwd: repo, encoding: "utf8" });
+      assert.equal(run.status, 0, run.stderr);
+      return /line-seed-jp\.css\?v=/.test(fs.readFileSync(path.join(dir, "build", "index.html"), "utf8")) && fs.existsSync(path.join(dir, "build", "fonts", "line-seed-jp", "line-seed-jp.css"));
+    };
+    assert.equal(build("kana", "en", "こんにちは"), true, "Japanese text in a slide");
+    assert.equal(build("ja", "ja", "x"), true, "lang ja");
+    assert.equal(build("ko", "ko", "안녕하세요"), false, "Korean only");
+    return "ok";
   });
 
   await check("folders-are-not-listed", async () => {

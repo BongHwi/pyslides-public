@@ -4,7 +4,9 @@ A deck is decks/<name>/ in this repository, or any folder path that holds a deck
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
+import io
 import os
 import json
 import re
@@ -39,6 +41,21 @@ def file_etag(path: Path) -> str:
     etag = f'"{digest.hexdigest()[:20]}"'
     _ETAGS[str(path)] = (st.st_mtime_ns, st.st_size, etag)
     return etag
+
+
+GZIP_TYPES = {".html", ".js", ".mjs", ".css", ".svg", ".json", ".txt", ".map"}
+_GZIPPED: dict[str, tuple[int, int, bytes]] = {}
+
+
+def gzipped(path: Path) -> bytes:
+    """The file compressed, kept per path with its (mtime, size) like the ETag, so each version is compressed once."""
+    st = path.stat()
+    known = _GZIPPED.get(str(path))
+    if known and known[:2] == (st.st_mtime_ns, st.st_size):
+        return known[2]
+    data = gzip.compress(path.read_bytes(), 6, mtime=0)
+    _GZIPPED[str(path)] = (st.st_mtime_ns, st.st_size, data)
+    return data
 
 
 PDF_PATH = "/__pyslides__/deck.pdf"
@@ -122,12 +139,26 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             served = path / "index.html" if path.is_dir() and self.path.split("?")[0].endswith("/") else path
             self.etag = file_etag(served) if served.is_file() else None
             if self.etag:
-                if self.etag in [t.strip() for t in self.headers.get("If-None-Match", "").split(",")]:
+                # The compressed form of a file carries the same tag with -gz, so either one matches.
+                if self.etag in [t.strip().replace('-gz"', '"') for t in self.headers.get("If-None-Match", "").split(",")]:
                     self.send_response(304)
                     self.end_headers()
                     return None
                 del self.headers["If-Modified-Since"]
             if not match or not any(match.groups()) or not path.is_file():
+                # Text (scripts, styles, the page, SVG) goes out gzipped to a browser that accepts it: about a fifth of
+                # the bytes, which is what a phone on another network waits for. Fonts, images and video are already packed.
+                if served.is_file() and served.suffix.lower() in GZIP_TYPES and served.stat().st_size >= 1024 \
+                        and re.search(r"\bgzip\b", self.headers.get("Accept-Encoding", "")):
+                    data = gzipped(served)
+                    self.etag = self.etag[:-1] + '-gz"'
+                    self.send_response(200)
+                    self.send_header("Content-Type", self.guess_type(str(served)))
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return io.BytesIO(data)
                 return super().send_head()
             size = path.stat().st_size
             first, last = match.groups()
@@ -288,9 +319,32 @@ def scan(folder: Path, suffix: str = "", recursive: bool = True):
             yield entry.path, st.st_mtime_ns, st.st_size
 
 
+NOT_SOURCE = {"assets", "build", "export", "__pycache__", "node_modules"}
+
+
+def scan_modules(folder: Path, depth: int = 2):
+    """(path, mtime_ns, size) of the *.py files in the deck's subfolders, down to `depth` levels: helper packages that
+    deck.py imports. assets/ is watched whole elsewhere; build/, export/, caches and hidden folders are not sources."""
+    try:
+        entries = os.scandir(folder)
+    except OSError:
+        return
+    with entries:
+        for entry in entries:
+            try:
+                if not entry.is_dir(follow_symlinks=False) or entry.name in NOT_SOURCE or entry.name.startswith("."):
+                    continue
+            except OSError:
+                continue
+            yield from scan(Path(entry.path), ".py", recursive=False)
+            if depth > 1:
+                yield from scan_modules(Path(entry.path), depth - 1)
+
+
 class Watcher:
     """serve's watch on what the served deck is made of. Every second it compares the modification times of
-    - the deck: its *.py files and assets/ (build/, export/ and the deck's source folders are not read by the build),
+    - the deck: every file directly in its folder (deck.py, helper modules, data files that deck.py reads), the *.py
+      files of its subfolders two levels down (helper packages) and assets/; build/ and export/ are not read by the build,
     - the profile: profile.json and assets/,
     - the engine's runtime: static/,
     - the engine's Python: pyslides/*.py.
@@ -310,7 +364,8 @@ class Watcher:
     def deck_files(self):
         """(path, mtime_ns, size) of every watched file. Folders themselves are not stamped: a file added, removed or
         changed inside one shows up as a file of its own."""
-        yield from scan(self.folder, ".py", recursive=False)
+        yield from scan(self.folder, recursive=False)
+        yield from scan_modules(self.folder)
         yield from scan(self.folder / "assets")
         profile = resolve_profile(self.profile)
         if profile:

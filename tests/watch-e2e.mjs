@@ -84,6 +84,26 @@ try {
     return { rebuildsForJunk: 0, built: built.length };
   });
 
+  await check("data-files-and-helper-packages-of-the-deck-rebuild-too", async () => {
+    const rebuilds = () => (log().match(/Rebuilt/g) || []).length;
+    let before = rebuilds();
+    fs.writeFileSync(path.join(folder, "numbers.json"), "[1]");
+    await until("rebuild after a data file next to deck.py", () => rebuilds() > before);
+    before = rebuilds();
+    fs.mkdirSync(path.join(folder, "helpers", "plots"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "helpers", "plots", "curves.py"), "X = 1\n");
+    await until("rebuild after a module in a helper package", () => rebuilds() > before);
+    await sleep(1500);
+    before = rebuilds();
+    // Not sources: export/ (PDFs, check shots) and files that are not Python below the deck's folder.
+    fs.mkdirSync(path.join(folder, "export"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "export", "old.py"), "X = 1\n");
+    fs.writeFileSync(path.join(folder, "helpers", "figure.pdf"), "x");
+    await sleep(3000);
+    assert.equal(rebuilds(), before, "export/ and non-Python files in subfolders must not rebuild");
+    return "ok";
+  });
+
   await check("a-broken-deck-keeps-the-last-good-build", async () => {
     const before = (log().match(/Rebuilt/g) || []).length;
     edit(source, "DECK = Deck(", "DECK = Deck((");

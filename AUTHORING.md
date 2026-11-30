@@ -303,7 +303,7 @@ my-profile/
   - A file in the profile's `assets/` would replace an engine file.
   - A file in the deck's `assets/` would replace a file of the profile.
   - The profile's `assets` folder or a file inside it is a symlink.
-- To change the font, set `f_body` and `font_body` in `profile.json` and declare the `@font-face` in `assets/profile.css`. Put the font files you obtained yourself in the profile's `assets/`. For Japanese text, the engine's own `:lang(ja)` rule names LINE Seed JP and Pretendard directly and ignores `--f-body`, so override `:lang(ja){font-family: ...}` in `profile.css`.
+- To change the font, set `f_body` and `font_body` in `profile.json` and declare the `@font-face` in `assets/profile.css`. Put the font files you obtained yourself in the profile's `assets/`. For Japanese text, the engine's own `:lang(ja)` rule names LINE Seed JP and Pretendard directly and ignores `--f-body`, so override `:lang(ja){font-family: ...}` in `profile.css`. The build includes LINE Seed JP (7.6 MB) only when `Deck.lang` is Japanese or Japanese text or a `lang="ja"` mark appears in the slides, a component's HTML, or a text asset (`.js`, `.css`, `.svg`, `.html`, `.json`) of the deck or profile.
 
 ## Commands
 
@@ -322,10 +322,10 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: see [PDF export](#pdf-export) below.
 - `--profile`: see [Profiles](#profiles). The default is the environment variable `PYSLIDES_PROFILE`.
 - `--host`: the address `serve` listens on. The default `127.0.0.1` is this machine only. `--host 0.0.0.0` lets a phone on the same network open `http://<this machine>:<port>/`. To share over Tailscale instead, keep the default and run `tailscale serve --bg --https=<free port> http://127.0.0.1:<port>`; check `tailscale serve status` first so that you do not replace a mapping that serves something else. Map the deck at the root path, because the deck uses absolute paths (see [Known limits](#known-limits)).
-- Watch (on by default in `serve`): every second `serve` looks at the deck's `*.py` files and `assets/`, the profile's `profile.json` and `assets/`, and the engine's `static/` and `pyslides/*.py`.
+- Watch (on by default in `serve`): every second `serve` looks at every file directly in the deck's folder (`deck.py`, helper modules, data files it reads), the `*.py` files of its subfolders down to two levels (helper packages) and `assets/`, the profile's `profile.json` and `assets/`, and the engine's `static/` and `pyslides/*.py`.
   - A change in the deck, the profile or `static/` rebuilds the deck into a new folder and swaps it in. Open pages reload within about 2 seconds and stay on their slide (the step position starts over). A deck that does not build (a typo in `deck.py`) prints the error and the last good build stays on line.
   - A change in `pyslides/*.py`, for example after `git pull` and `git submodule update`, restarts `serve` with the same arguments on the same port, so a `tailscale serve` mapping keeps working. If the new engine does not import, `serve` prints why and keeps running the old one.
-  - The deck's other folders (`build/`, `export/`, `src/`, `work/`) are not watched. Files the deck reads at run time from somewhere else are not watched either.
+  - `build/` and `export/` are not watched, and in other subfolders (`src/`, `work/`) only `*.py` files are. Files the deck reads at run time from somewhere else are not watched either. Files the system or an editor leaves behind (`.DS_Store`, swap and backup files) never rebuild and are not copied into the build.
   - `--no-watch` turns all of this off.
 - Caching: `serve` answers every file with `Cache-Control: no-cache` and an ETag made from the file's content, so a browser always asks and gets a new file whenever its content differs, whatever its date. The page also loads the engine's and the deck's files as `/name?v=<hash>`, and an import map gives JavaScript modules that import each other by plain paths (`/controls.js`, `./lab.js`) the same versioned URLs. A page opened from a server older than this may still hold old files; reload it once with Cmd+Shift+R (Ctrl+Shift+R).
 - `build` and a watching `serve` write each build into a fresh `.build-*` folder and swap it in, so both can run on the same deck at once.
