@@ -307,8 +307,8 @@ my-profile/
 python3 -m pyslides --help                        # every subcommand has --help
 python3 -m pyslides new <name> [--title "..."]   # create decks/<name> (a path creates it there)
 python3 -m pyslides list
-python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--profile DIR]   # --port 0 picks a free port
-python3 -m pyslides build <name> [--profile DIR]  # if a server is already running, rebuilds and reloads the browser
+python3 -m pyslides serve <name> [--port 8765] [--host 127.0.0.1] [--no-browser] [--no-pdf] [--no-watch] [--profile DIR]   # --port 0 picks a free port
+python3 -m pyslides build <name> [--profile DIR]  # build only; a running serve rebuilds by itself
 python3 -m pyslides check <name> [-o OUTPUT] [--profile DIR]   # capture every slide and step; check overflow, LaTeX errors and JS errors → export/check/index.html
 python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR]   # export/<name>.pdf
 ```
@@ -318,6 +318,11 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 - `--vector`: see [PDF export](#pdf-export) below.
 - `--profile`: see [Profiles](#profiles). The default is the environment variable `PYSLIDES_PROFILE`.
 - `--host`: the address `serve` listens on. The default `127.0.0.1` is this machine only. `--host 0.0.0.0` lets a phone on the same network open `http://<this machine>:<port>/`. To share over Tailscale instead, keep the default and run `tailscale serve --bg --https=<free port> http://127.0.0.1:<port>`; check `tailscale serve status` first so that you do not replace a mapping that serves something else. Map the deck at the root path, because the deck uses absolute paths (see [Known limits](#known-limits)).
+- Watch (on by default in `serve`): every second `serve` looks at the deck's `*.py` files and `assets/`, the profile's `profile.json` and `assets/`, and the engine's `static/` and `pyslides/*.py`.
+  - A change in the deck, the profile or `static/` rebuilds the deck into a new folder and swaps it in. Open pages reload within about 2 seconds and stay on their slide (the step position starts over). A deck that does not build (a typo in `deck.py`) prints the error and the last good build stays on line.
+  - A change in `pyslides/*.py`, for example after `git pull` and `git submodule update`, restarts `serve` with the same arguments on the same port, so a `tailscale serve` mapping keeps working. If the new engine does not import, `serve` prints why and keeps running the old one.
+  - The deck's other folders (`build/`, `export/`, `src/`, `work/`) are not watched. Files the deck reads at run time from somewhere else are not watched either.
+  - `--no-watch` turns all of this off.
 - `--no-pdf`: `serve` shows no PDF button and answers no PDF download (see [PDF export](#pdf-export)).
 - `check` and `pdf` need Node.js 18 or newer, `npm ci` and `npx playwright install chromium`. Presenting needs only Python 3.11 or newer.
 
