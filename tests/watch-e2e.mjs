@@ -1,6 +1,7 @@
 // E2E for serve's watch: a change to deck.py rebuilds and the open page reloads on the same slide, a deck.py that does
 // not build leaves the last good build served, an engine Python change restarts serve on the same port (an engine that
-// does not import does not), and --no-watch turns all of it off.
+// does not import does not), files the OS or an editor leaves in assets/ (.DS_Store, vim swap files) neither rebuild nor
+// reach the build, and --no-watch turns all of it off.
 // Artifact: artifacts/watch-results.json
 import fs from "node:fs";
 import os from "node:os";
@@ -67,6 +68,20 @@ try {
     assert.equal(await page.evaluate(() => window.PySlides.getSnapshot().slideId), "b");
     await page.close();
     return "ok";
+  });
+
+  await check("os-and-editor-junk-in-assets-is-ignored", async () => {
+    const rebuilds = () => (log().match(/Rebuilt/g) || []).length, before = rebuilds();
+    fs.writeFileSync(path.join(folder, "assets", ".DS_Store"), "junk");
+    fs.writeFileSync(path.join(folder, "assets", ".notes.md.swp"), "junk");
+    await sleep(3000);
+    assert.equal(rebuilds(), before, "a .DS_Store or swap file must not rebuild");
+    fs.writeFileSync(path.join(folder, "assets", "real.txt"), "real");
+    await until("rebuild after a real asset", () => rebuilds() > before);
+    const built = fs.readdirSync(path.join(folder, "build"));
+    assert.ok(built.includes("real.txt"));
+    assert.ok(!built.includes(".DS_Store") && !built.includes(".notes.md.swp"), built.join(" "));
+    return { rebuildsForJunk: 0, built: built.length };
   });
 
   await check("a-broken-deck-keeps-the-last-good-build", async () => {

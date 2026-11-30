@@ -17,7 +17,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .build import DECKS, REPO, build_site, deck_dir, load_deck, resolve_profile
+from .build import DECKS, REPO, build_site, deck_dir, is_junk, load_deck, resolve_profile
 
 TEMPLATE = REPO / "templates" / "new-deck"
 
@@ -283,6 +283,8 @@ class Watcher:
     def stamp(paths) -> tuple:
         out = []
         for path in paths:
+            if is_junk(path.name):
+                continue
             try:
                 st = path.stat()
             except OSError:

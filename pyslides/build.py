@@ -24,6 +24,14 @@ ENGINE_FILES = ("theme.css", "slides.js", "steps.js", "controls.js", "laser.js")
 ENGINE_DIRS = ("vendor", "fonts")
 PROFILE_ENV = "PYSLIDES_PROFILE"
 PROFILE_CSS = "profile.css"
+JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", "4913"}   # 4913: vim's probe file when it saves
+JUNK_SUFFIXES = ("~", ".swp", ".swx", ".tmp")
+
+
+def is_junk(name: str) -> bool:
+    """Files the OS or an editor leaves next to real ones (Finder, Explorer, vim, backup copies). serve does not
+    rebuild when they change and no build copies them; other dotfiles are ordinary assets."""
+    return name in JUNK_NAMES or name.startswith("._") or name.endswith(JUNK_SUFFIXES)
 
 
 def deck_dir(name: str | Path) -> Path:
@@ -213,6 +221,8 @@ def copy_assets(assets: Path, output: Path, label: str = "", provided: set[str] 
             if (Path(root) / name).is_symlink():
                 raise SystemExit(f"{label}assets/{(Path(root) / name).relative_to(assets)} is a symlink; copy the file instead")
         for name in files:
+            if is_junk(name):
+                continue
             source = Path(root) / name
             relative = source.relative_to(assets)
             target = output / relative
