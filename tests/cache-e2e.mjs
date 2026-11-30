@@ -1,5 +1,5 @@
 // E2E for browser caching under serve: files revalidate by content (ETag), so a file put back with an older
-// modification time is not answered with a stale 304; the page names every engine and deck file with ?v=<hash> and
+// modification time is not answered with a stale 304 (the folder URL / included); the page names every engine and deck file with ?v=<hash> and
 // maps module imports through an import map, so a browser holding an old copy fetches the new one; and an open page
 // that already cached the old engine picks up the new one on its automatic reload.
 // Artifact: artifacts/cache-results.json
@@ -53,6 +53,15 @@ try {
     assert.equal((await fetch(url + "theme.css", { headers: { "If-None-Match": etag } })).status, 304);
     // A date in the future used to mean 304 whatever the content; only the ETag decides now.
     assert.equal((await fetch(url + "theme.css", { headers: { "If-Modified-Since": "Wed, 01 Jan 2031 00:00:00 GMT" } })).status, 200);
+    return etag;
+  });
+
+  await check("the-folder-url-revalidates-like-its-index-html", async () => {
+    const etag = (await fetch(url + "index.html")).headers.get("etag");
+    assert.match(etag, /^"[0-9a-f]{20}"$/);
+    const root = await fetch(url);
+    assert.equal(root.headers.get("etag"), etag);
+    assert.equal((await fetch(url, { headers: { "If-None-Match": etag } })).status, 304);
     return etag;
   });
 

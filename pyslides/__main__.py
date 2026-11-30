@@ -111,7 +111,9 @@ def handler_for(root: Path, quiet: bool = False, pdf=None, watch=None):
             path = Path(self.translate_path(self.path))
             # Revalidation by content, not by date: http.server answers 304 whenever the file is not newer than the
             # browser's copy, so a file put back with an older modification time (a revert, a sync, cp -p) stayed stale.
-            self.etag = file_etag(path) if path.is_file() else None
+            # "/" (or any "dir/") answers the folder's index.html, so it is validated the same way.
+            served = path / "index.html" if path.is_dir() and self.path.split("?")[0].endswith("/") else path
+            self.etag = file_etag(served) if served.is_file() else None
             if self.etag:
                 if self.etag in [t.strip() for t in self.headers.get("If-None-Match", "").split(",")]:
                     self.send_response(304)
