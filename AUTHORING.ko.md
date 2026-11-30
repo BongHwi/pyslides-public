@@ -142,6 +142,7 @@ export function restoreState(slide, saved) {}       // saveState가 돌려준 �
 - `isSettled()`의 계약: 비동기 계산(worker, fetch)이 있으면, 컨트롤의 `input` 이벤트를 받는 그 자리에서 바로 false를 돌려줘야 한다. 계산이 끝나면 다시 true를 돌려준다. 캡처는 단계를 실행한 직후에 이 값을 확인한다.
 - 플러그인 하나가 import에 실패해도 나머지 발표는 동작한다. 실패 내용은 콘솔과 `check`에 오류로 나온다.
 - 스크립트는 ES module로만 불러온다. UMD 번들(일반 `<script>`)은 지원하지 않는다. 그래프 라이브러리가 필요하면 ESM 빌드를 `assets/`에 넣고 `/파일.js`로 import하거나, 템플릿처럼 SVG를 직접 그린다.
+- 창 크기 맞춤: Chrome과 Firefox는 1600 × 900 틀을 `transform: scale()`로 줄이고 늘린다. Safari와 iOS 브라우저는 그렇게 하면 `canvas`(3D, WebGL), `video`, `iframe`이 있는 장을 늘린 비트맵으로 그려 글자가 흐려지므로, 그런 장에서만 CSS `zoom`으로 맞춰 최종 크기로 그린다. 이때 줄바꿈이 반올림 때문에 조금 달라질 수 있으니 그런 장은 여유를 조금 둔다. 위치는 `getBoundingClientRect()`(창 픽셀)를 무대 너비 / 1600으로 나눠 재면(`rectIn`처럼) 두 방식에서 모두 맞다. WebGL 캔버스 크기는 `getBoundingClientRect()` × `devicePixelRatio`로 정한다. 시험할 때는 `?stage=zoom` 또는 `?stage=transform`으로 한쪽을 강제할 수 있다.
 - 연속 전환(한 물체가 다음 장으로 이어지는 전환): `onLeave`에서 `rectIn(el)`(1600 × 900 기준 상자)로 위치를 재거나 캔버스를 복사해 두고, `onShow(slide, {from})`에서 그 자리에서 시작한다. `flyFrom(el, rect, {duration})`은 잰 상자에서 요소의 현재 자리로 옮기는 FLIP 애니메이션이고, export 모드에서는 아무것도 하지 않는다. `direction`은 앞으로 1, 뒤로 -1이라 전환을 앞으로만 재생하거나 거꾸로 재생할 수 있다.
 - Three.js(`/vendor/three/three.module.js`, `OrbitControls.js`, `GLTFLoader.js`, `BufferGeometryUtils.js`, `SkeletonUtils.js`)와 KaTeX가 내장되어 있다. GLTFLoader는 양자화 메시(`KHR_mesh_quantization`)를 읽으므로 큰 CAD 모델을 작게 유지할 수 있다. 3D, 실시간 계산, worker의 실제 예는 `decks/demo/assets/`에 있다.
 
