@@ -539,7 +539,7 @@ def main(argv=None) -> int:
     f.add_argument("deck")
     f.add_argument("-o", "--output", help="default: <deck>/export/<name>.pdf")
     f.add_argument("--scale", type=float, default=2, help="pixel density of PDF pages (default 2)")
-    f.add_argument("--vector", action="store_true", help="selectable text, vector figures and PDF links; <canvas>/WebGL is embedded as an image at --scale")
+    f.add_argument("--vector", action="store_true", help="selectable text, vector figures and PDF links; retained WebGL uses native pixels, other canvases use --scale")
     profile_option(f)
     f.set_defaults(run=cmd_pdf)
     c = sub.add_parser("check", help="screenshot every slide and step, report overflow and page errors")

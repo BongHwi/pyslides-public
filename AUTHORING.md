@@ -336,7 +336,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 
 The default PDF holds a screen-captured image, one page per slide and per step. Its text cannot be searched or copied.
 
-`pdf --vector` makes a PDF with selectable, searchable text. Figures stay vector and links stay PDF links. `<canvas>` and WebGL (for example Three.js) are embedded as an image at the `--scale` density, element by element.
+`pdf --vector` makes a PDF with selectable, searchable text. Figures stay vector and links stay PDF links. Each canvas becomes an image. WebGL with `preserveDrawingBuffer: true` keeps its original pixels, so set the renderer’s pixel ratio for the detail you need. Other canvases use a screenshot at `--scale` density.
 
 - The monospace and symbol fonts that the engine bundles (DejaVu) are embedded.
 - When the embedded-font check finds a host font, it prints `WARNING host fonts embedded (output differs between machines): ...`. The PDF may then look different on different computers. The check needs `pdffonts` (poppler-utils).
