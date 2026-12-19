@@ -328,7 +328,7 @@ python3 -m pyslides pdf <name> [-o OUTPUT] [--scale 2] [--vector] [--profile DIR
 
 기본 PDF는 화면을 캡처한 이미지를 장마다, 단계마다 한 쪽씩 담는다. 글자를 검색하거나 복사할 수 없다.
 
-`pdf --vector`는 글자를 선택하고 검색할 수 있는 PDF를 만든다. 그림은 벡터로, 링크는 PDF 링크로 남는다. `<canvas>`와 WebGL(예: Three.js)은 요소마다 `--scale` 밀도의 이미지로 들어간다.
+`pdf --vector`는 글자를 선택하고 검색할 수 있는 PDF를 만든다. 그림은 벡터로, 링크는 PDF 링크로 남는다. 캔버스는 각각 이미지로 들어간다. WebGL에서 `preserveDrawingBuffer: true`를 쓰면 원본 픽셀을 그대로 저장하므로 필요한 해상도에 맞춰 렌더러의 픽셀 비율을 설정한다. 나머지 캔버스는 `--scale` 배율로 화면을 캡처한다.
 
 - 엔진이 번들한 고정폭 글꼴과 기호 글꼴(DejaVu)을 내장한다.
 - 내장 글꼴 검사가 호스트 글꼴을 발견하면 `WARNING host fonts embedded (output differs between machines): ...`를 출력한다. 이 경우 PDF 모양이 컴퓨터마다 다를 수 있다. 검사에 `pdffonts`(poppler-utils)가 필요하다.

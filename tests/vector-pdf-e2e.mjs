@@ -46,6 +46,40 @@ await check("vector-pdf-embeds-only-bundled-fonts", async () => {
   return { fonts: names };
 });
 
+await check("webgl-keeps-native-detail-and-selectable-text", async () => {
+  const scene = path.join(work, "scene"), output = path.join(work, "scene.pdf");
+  fs.mkdirSync(path.join(scene, "assets"), { recursive: true });
+  fs.writeFileSync(path.join(scene, "deck.py"), `from pyslides import *
+view = Component('<div><canvas width="960" height="480" style="width:240px;height:120px"></canvas><canvas width="100" height="60" style="width:100px;height:60px"></canvas></div>')
+slide = Slide("scene", "S", "Sharp text", "", (component("view", "Scene"),))
+DECK = Deck(slides=(slide,), title="Scene", components={"view": view}, scripts=("scene.js",))
+`);
+  fs.writeFileSync(path.join(scene, "assets", "scene.js"), `export function init() {
+    const [model, chart] = document.querySelectorAll(".slide canvas");
+    const gl = model.getContext("webgl2", { preserveDrawingBuffer: true });
+    gl.clearColor(0, 0, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.clearColor(1, 1, 1, 1);
+    for (let x = 0; x < 960; x += 2) {
+      gl.scissor(x, 0, 1, 480);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    chart.getContext("2d").fillRect(0, 0, 50, 60);
+  }`);
+  const out = cli("pdf", scene, "--vector", "-o", output);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const images = spawnSync("pdfimages", ["-list", output], { encoding: "utf8" });
+  assert.ifError(images.error);
+  assert.match(images.stdout, /image\s+960\s+480\b/);
+  assert.match(images.stdout, /image\s+20[02]\s+12[02]\b/); // 2D fallback at the default 2x scale
+  const prefix = path.join(work, "pixels");
+  assert.equal(spawnSync("pdfimages", [output, prefix]).status, 0);
+  const rgb = fs.readFileSync(prefix + "-000.ppm").subarray(-960 * 480 * 3);
+  assert.deepEqual([...rgb.subarray(0, 6)], [255, 255, 255, 0, 0, 255]);
+  assert.match(spawnSync("pdftotext", [output, "-"], { encoding: "utf8" }).stdout, /Sharp text/);
+});
+
 await check("guard-warns-about-host-fonts-in-svg-images", async () => {
   fs.writeFileSync(svg, svgWithText);
   const out = cli("pdf", deck, "--vector", "-o", path.join(work, "svgtext.pdf"));

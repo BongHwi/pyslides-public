@@ -1,7 +1,7 @@
 // Walk every slide and every scripted step in presentation order and capture each state.
 // Usage: node tools/capture.mjs <deck-url> [--pdf out.pdf] [--vector] [--shots dir] [--scale 2]
 //   --pdf    one PDF page per state (raster images, so live charts and WebGL look as on screen)
-//   --vector with --pdf: keep text, SVG and internal links as vector; only <canvas> is embedded as an image at --scale
+//   --vector with --pdf: keep text, SVG and internal links as vector; embed retained WebGL buffers at native resolution and screenshot other canvases at --scale
 //   --shots  one JPEG per state plus check.json and index.html; exits 1 on overflow or page errors
 // The page is opened with ?export=1, which makes steps instant and hides the hover controls; plugins
 // get exportMode=true (for example to stop an animation). A state is captured once window.PySlides.isSettled().
@@ -130,7 +130,20 @@ try {
     const shots = [];
     for (const canvas of await page.locator("#stage .slide.is-active canvas").all()) {
       const box = await canvas.boundingBox();
-      shots.push(box && box.width ? "data:image/png;base64," + (await canvas.screenshot({ type: "png" })).toString("base64") : null);
+      if (!box?.width || !box.height) { shots.push(null); continue; }
+      // A screenshot resamples the drawing buffer and rounds fractional CSS edges outwards.
+      // Only retained WebGL buffers are readable after presentation. Otherwise capture the compositor.
+      const pixels = await canvas.evaluate(el => {
+        try {
+          const gl = el.getContext("webgl2") || el.getContext("webgl");
+          if (gl?.getContextAttributes()?.preserveDrawingBuffer && el.width && el.height) {
+            const png = el.toDataURL("image/png");
+            if (png.startsWith("data:image/png;")) return png;
+          }
+        } catch { /* OffscreenCanvas or a security-restricted buffer. */ }
+        return null;
+      });
+      shots.push(pixels ?? "data:image/png;base64," + (await canvas.screenshot({ type: "png" })).toString("base64"));
     }
     await page.evaluate(shots => {
       const stage = document.querySelector("#stage"), active = stage.querySelector(".slide.is-active");
